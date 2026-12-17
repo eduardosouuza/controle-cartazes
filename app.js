@@ -282,25 +282,32 @@ function beep() {
 }
 
 function findByGtin(gtin) {
-  const g = String(gtin).replace(/\D/g, '');
-  if (!g) return 0;
+  const raw = String(gtin || '').trim();
+  const g = raw.replace(/\D/g, '');
+  if (!g && !raw) return 0;
 
   const trimmed = g.replace(/^0+/, '');
-  let found = products.filter((p) => (p.gtins || []).includes(g));
+  let found = g ? products.filter((p) => (p.gtins || []).includes(g)) : [];
   if (!found.length && trimmed.length >= 8) {
     found = products.filter((p) =>
       (p.gtins || []).some((code) => code.replace(/^0+/, '') === trimmed)
     );
   }
+  if (!found.length && raw) {
+    found = products.filter((p) => p.code === raw || (g && p.code === g));
+  }
 
-  $('#scanResult').innerHTML = found.length
-    ? `${found.length > 1 ? '<div class="warning-banner">Este GTIN está ligado a mais de um produto. Escolha o correto.</div>' : ''}${found.map(productCard).join('')}`
-    : `<div class="empty-state"><b>GTIN não encontrado</b><p>Código ${esc(g)} não localizado. Confira se a base CSV está atualizada.</p></div>`;
+  const resEl = $('#scanResult');
+  resEl.innerHTML = found.length
+    ? `${found.length > 1 ? '<div class="warning-banner">Este código está ligado a mais de um produto. Escolha o correto.</div>' : ''}${found.map(productCard).join('')}`
+    : `<div class="empty-state"><b>Produto não encontrado</b><p>Código ${esc(g || raw)} não localizado. Confira se a base CSV está atualizada.</p></div>`;
 
   if (found.length) {
     navigator.vibrate?.(80);
     beep();
   }
+
+  setTimeout(() => resEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
   return found.length;
 }
 
@@ -444,7 +451,9 @@ async function startScanner(forceDeviceId = null) {
 }
 
 function onScanSuccess(decodedText) {
-  const value = String(decodedText || '').replace(/\D/g, '');
+  const raw = String(decodedText || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  const value = digits || raw;
   if (!value || value === lastScanned) return;
   lastScanned = value;
   setTimeout(() => (lastScanned = ''), 1800);

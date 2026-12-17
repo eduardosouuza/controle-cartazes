@@ -664,6 +664,10 @@ button:active:not(:disabled) {
   align-items: stretch;
 }
 
+.scan-result:not(:empty) {
+  margin-top: 14px;
+}
+
 .scanner-actions-row .camera-toggle {
   flex: 1;
 }

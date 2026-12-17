@@ -1,4 +1,4 @@
-const CACHE = 'cartazes-v5';
+const CACHE = 'cartazes-v6';
 const ASSETS = [
   './',
   './index.html',
