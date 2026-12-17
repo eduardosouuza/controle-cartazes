@@ -1,18 +1,311 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111827"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"><title>Controle de Cartazes</title></head><body>
-<header><div><strong>🏷️ Controle de Cartazes</strong><small id="baseInfo">Nenhuma base importada</small></div><button id="installBtn" class="ghost" hidden>Instalar</button></header>
-<main>
-<section id="home" class="view active"><div class="hero"><h1>Conferência da loja</h1><p>Atualize o CSV antes de descer. O sistema agrupa vários GTINs do mesmo produto automaticamente.</p><label class="primary file">🔄 Atualizar base CSV<input id="csvInput" type="file" accept=".csv,text/csv"></label><button class="scanBig" data-go="scanner">▣ Escanear código de barras</button><button class="secondary" data-go="search">🔎 Buscar pelo nome/código</button></div><div class="stats"><div><b id="sProducts">0</b><span>Produtos</span></div><div><b id="sGtins">0</b><span>GTINs</span></div><div><b id="sPosters">0</b><span>Placas</span></div><div><b id="sChanged">0</b><span>Preços alterados</span></div></div><div id="importResult" class="card hidden"></div></section>
-<section id="scanner" class="view">
-<div class="scannerHead"><div><div class="titleRow"><h2>Escanear produto</h2><span class="badge blue">GTIN</span></div><p>Aponte a câmera para o código de barras da embalagem.</p></div></div>
-<div class="scannerBox"><div id="reader"></div><div id="scannerPlaceholder"><div class="cameraIcon">▣</div><b>Câmera pronta para usar</b><span>Toque em “Iniciar câmera”</span></div></div>
-<div id="cameraStatus" class="cameraStatus"><span>▥</span><div><b>Leitura automática</b><small>EAN/GTIN será identificado sem precisar digitar.</small></div></div>
-<button id="toggleCamera" class="primary cameraBtn">📷 Iniciar câmera</button>
-<div class="manualDivider"><span>ou digite o código</span></div>
-<div class="manualGtin"><input id="gtinInput" inputmode="numeric" autocomplete="off" placeholder="Digite o GTIN..."><button id="gtinSearch" class="primary">Buscar</button></div>
-<div id="scanResult"></div></section>
-<section id="search" class="view"><h2>Buscar produto</h2><div class="searchbox"><input id="searchInput" placeholder="Nome, código interno ou GTIN..." autocomplete="off"><button id="clearSearch">×</button></div><p class="hint">Digite pelo menos 2 caracteres.</p><div id="results"></div></section>
-<section id="posters" class="view"><div class="titleRow"><h2>Placas</h2><span id="posterCount" class="badge">0</span></div><div class="actions"><button id="copyCodes" class="secondary">📋 Copiar códigos</button><button id="exportTxt" class="secondary">TXT</button><button id="exportCsv" class="secondary">CSV</button></div><div id="posterList"></div><button id="clearPosters" class="danger">Limpar lista</button></section>
-<section id="changes" class="view"><h2>Preços alterados</h2><p class="hint">Comparação por PRO_COD com a importação anterior.</p><div id="changeList"></div></section>
-</main>
-<nav><button data-go="home">⌂<span>Início</span></button><button data-go="scanner">▣<span>Escanear</span></button><button data-go="search">⌕<span>Buscar</span></button><button data-go="posters">🏷<span>Placas</span></button><button data-go="changes">↕<span>Preços</span></button></nav>
-<div id="toast"></div><script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <title>Controle de Cartazes</title>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+          <line x1="7" y1="7" x2="7.01" y2="7"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <strong>Controle de Cartazes</strong>
+        <small id="baseInfo" class="base-status">
+          <span class="status-dot"></span>
+          <span class="status-text">Nenhuma base importada</span>
+        </small>
+      </div>
+    </div>
+    <button id="installBtn" class="btn-install" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Instalar
+    </button>
+  </header>
+
+  <main class="app-main">
+    <!-- INÍCIO -->
+    <section id="home" class="view active">
+      <div class="hero-card">
+        <div class="hero-badge">Conferência de loja</div>
+        <h1>Conferência rápida de preços e placas</h1>
+        <p>Atualize a base CSV antes de ir para a loja. Múltiplos GTINs do mesmo produto são agrupados automaticamente.</p>
+
+        <div class="hero-actions">
+          <button class="btn-primary btn-lg btn-scan-cta" data-go="scanner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <line x1="7" y1="12" x2="17" y2="12"/>
+            </svg>
+            Escanear código de barras
+          </button>
+
+          <div class="hero-secondary-row">
+            <button class="btn-secondary" data-go="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              Buscar produto
+            </button>
+
+            <label class="btn-outline file-upload">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              Atualizar CSV
+              <input id="csvInput" type="file" accept=".csv,text/csv">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="importResult" class="card import-banner hidden"></div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            </svg>
+          </div>
+          <b id="sProducts">0</b>
+          <span>Produtos</span>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon slate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 5v14"/>
+              <path d="M8 5v14"/>
+              <path d="M12 5v14"/>
+              <path d="M17 5v14"/>
+              <path d="M21 5v14"/>
+            </svg>
+          </div>
+          <b id="sGtins">0</b>
+          <span>GTINs</span>
+        </div>
+
+        <button class="stat-card stat-clickable" data-go="posters" type="button">
+          <div class="stat-icon emerald">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+              <line x1="7" y1="7" x2="7.01" y2="7"/>
+            </svg>
+          </div>
+          <b id="sPosters">0</b>
+          <span>Placas na lista</span>
+        </button>
+
+        <button class="stat-card stat-clickable" data-go="changes" type="button">
+          <div class="stat-icon amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+              <polyline points="17 6 23 6 23 12"/>
+            </svg>
+          </div>
+          <b id="sChanged">0</b>
+          <span>Preços alterados</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ESCANEAR -->
+    <section id="scanner" class="view">
+      <div class="view-header">
+        <div>
+          <div class="title-row">
+            <h2>Escanear produto</h2>
+            <span class="pill blue">EAN / GTIN</span>
+          </div>
+          <p class="view-subtitle">Aponte a câmera para o código de barras da embalagem.</p>
+        </div>
+      </div>
+
+      <div class="scanner-frame">
+        <div id="reader"></div>
+        <div class="scanner-reticle" aria-hidden="true">
+          <span class="corner tl"></span>
+          <span class="corner tr"></span>
+          <span class="corner bl"></span>
+          <span class="corner br"></span>
+        </div>
+        <div id="scannerPlaceholder" class="scanner-placeholder">
+          <div class="camera-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </div>
+          <b>Câmera pronta para usar</b>
+          <span>Toque em “Iniciar câmera” abaixo</span>
+        </div>
+      </div>
+
+      <div id="cameraStatus" class="status-pill">
+        <span class="status-indicator"></span>
+        <div class="status-copy">
+          <b>Leitura automática</b>
+          <small>EAN/GTIN será identificado sem precisar digitar.</small>
+        </div>
+      </div>
+
+      <button id="toggleCamera" class="btn-primary btn-lg camera-toggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span>Iniciar câmera</span>
+      </button>
+
+      <div class="divider-label"><span>ou digite o código</span></div>
+
+      <div class="manual-gtin">
+        <input id="gtinInput" inputmode="numeric" autocomplete="off" placeholder="Digite o GTIN...">
+        <button id="gtinSearch" class="btn-dark">Buscar</button>
+      </div>
+
+      <div id="scanResult"></div>
+    </section>
+
+    <!-- BUSCAR -->
+    <section id="search" class="view">
+      <div class="view-header">
+        <h2>Buscar produto</h2>
+        <p class="view-subtitle">Pesquise por nome, código interno ou GTIN.</p>
+      </div>
+
+      <div class="search-bar">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="searchInput" placeholder="Nome, código interno ou GTIN..." autocomplete="off">
+        <button id="clearSearch" class="clear-btn" aria-label="Limpar busca" hidden>×</button>
+      </div>
+
+      <p id="searchHint" class="hint-text">Digite pelo menos 2 caracteres para buscar.</p>
+      <div id="results"></div>
+    </section>
+
+    <!-- PLACAS -->
+    <section id="posters" class="view">
+      <div class="view-header">
+        <div class="title-row">
+          <h2>Placas</h2>
+          <span id="posterCount" class="pill dark">0</span>
+        </div>
+        <p class="view-subtitle">Lista de produtos separados para impressão de cartazes.</p>
+      </div>
+
+      <div id="posterActions" class="export-bar">
+        <button id="copyCodes" class="btn-secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          Copiar códigos
+        </button>
+        <button id="exportTxt" class="btn-secondary">TXT</button>
+        <button id="exportCsv" class="btn-secondary">CSV</button>
+      </div>
+
+      <div id="posterList"></div>
+
+      <button id="clearPosters" class="btn-danger hidden">Limpar lista de placas</button>
+    </section>
+
+    <!-- PREÇOS ALTERADOS -->
+    <section id="changes" class="view">
+      <div class="view-header">
+        <div class="title-row">
+          <h2>Preços alterados</h2>
+          <span id="changeCount" class="pill amber">0</span>
+        </div>
+        <p class="view-subtitle">Comparação por PRO_COD com a importação anterior.</p>
+      </div>
+      <div id="changeList"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Navegação principal">
+    <button data-go="home" class="nav-item active" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      <span>Início</span>
+    </button>
+
+    <button data-go="scanner" class="nav-item" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+        <line x1="7" y1="12" x2="17" y2="12"/>
+      </svg>
+      <span>Escanear</span>
+    </button>
+
+    <button data-go="search" class="nav-item" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <span>Buscar</span>
+    </button>
+
+    <button data-go="posters" class="nav-item" type="button">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+          <line x1="7" y1="7" x2="7.01" y2="7"/>
+        </svg>
+        <span id="navPosterBadge" class="nav-badge hidden">0</span>
+      </div>
+      <span>Placas</span>
+    </button>
+
+    <button data-go="changes" class="nav-item" type="button">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+          <polyline points="17 6 23 6 23 12"/>
+        </svg>
+        <span id="navChangeBadge" class="nav-badge amber hidden">0</span>
+      </div>
+      <span>Preços</span>
+    </button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+</html>
