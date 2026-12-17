@@ -12,6 +12,12 @@ let html5QrCode = null;
 let scannerRunning = false;
 let lastScanned = '';
 let toastTimer = null;
+let backCameras = [];
+let cameraIndex = 0;
+let torchOn = false;
+let zoomLevels = [1, 1.5, 2];
+let zoomIdx = 0;
+let audioCtx = null;
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -254,20 +260,114 @@ function search() {
     `<div class="empty-state"><b>Nenhum produto encontrado</b><p>Tente outro nome, código interno ou GTIN.</p></div>`;
 }
 
+function beep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx = audioCtx || new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 1280;
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.09);
+  } catch {
+    // ignore audio errors
+  }
+}
+
 function findByGtin(gtin) {
   const g = String(gtin).replace(/\D/g, '');
   if (!g) return 0;
 
-  const found = products.filter((p) => (p.gtins || []).includes(g));
+  const trimmed = g.replace(/^0+/, '');
+  let found = products.filter((p) => (p.gtins || []).includes(g));
+  if (!found.length && trimmed.length >= 8) {
+    found = products.filter((p) =>
+      (p.gtins || []).some((code) => code.replace(/^0+/, '') === trimmed)
+    );
+  }
+
   $('#scanResult').innerHTML = found.length
     ? `${found.length > 1 ? '<div class="warning-banner">Este GTIN está ligado a mais de um produto. Escolha o correto.</div>' : ''}${found.map(productCard).join('')}`
     : `<div class="empty-state"><b>GTIN não encontrado</b><p>Código ${esc(g)} não localizado. Confira se a base CSV está atualizada.</p></div>`;
 
-  if (found.length) navigator.vibrate?.(80);
+  if (found.length) {
+    navigator.vibrate?.(80);
+    beep();
+  }
   return found.length;
 }
 
-async function startScanner() {
+const BARCODE_FORMATS = () => [
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E,
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.ITF,
+];
+
+function getScannerInstance() {
+  if (!html5QrCode) {
+    html5QrCode = new Html5Qrcode('reader', {
+      verbose: false,
+      formatsToSupport: BARCODE_FORMATS(),
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+    });
+  }
+  return html5QrCode;
+}
+
+async function setupCameraCapabilities() {
+  torchOn = false;
+  zoomIdx = 0;
+  const torchBtn = $('#torchBtn');
+  const zoomBtn = $('#zoomBtn');
+  const switchBtn = $('#switchCamBtn');
+
+  torchBtn.hidden = true;
+  torchBtn.classList.remove('active');
+  zoomBtn.hidden = true;
+  zoomBtn.classList.remove('active');
+  switchBtn.hidden = backCameras.length <= 1;
+
+  try {
+    const caps = html5QrCode.getRunningTrackCameraCapabilities?.();
+    if (!caps) return;
+
+    if (caps.focusMode && typeof caps.focusMode.isSupported === 'function' ? caps.focusMode.isSupported() : Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+      await html5QrCode.applyVideoConstraints({
+        advanced: [{ focusMode: 'continuous' }],
+      }).catch(() => {});
+    }
+
+    const torchFeature = caps.torchFeature?.();
+    if (torchFeature?.isSupported?.() || caps.torch) {
+      torchBtn.hidden = false;
+    }
+
+    const zoomFeature = caps.zoomFeature?.();
+    if (zoomFeature?.isSupported?.() || caps.zoom) {
+      const min = zoomFeature?.min?.() ?? caps.zoom?.min ?? 1;
+      const max = zoomFeature?.max?.() ?? caps.zoom?.max ?? 2;
+      zoomLevels = [1, 1.5, 2].filter((z) => z >= min && z <= max);
+      if (zoomLevels.length > 1) {
+        zoomBtn.hidden = false;
+        zoomBtn.querySelector('span').textContent = '1x';
+      }
+    }
+  } catch (e) {
+    console.warn('Camera capabilities check failed:', e);
+  }
+}
+
+async function startScanner(forceDeviceId = null) {
   if (!products.length) {
     alert('Importe o CSV atualizado primeiro.');
     return;
@@ -278,33 +378,54 @@ async function startScanner() {
   }
 
   try {
-    html5QrCode = html5QrCode || new Html5Qrcode('reader', { verbose: false });
-    const formats = [
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A,
-      Html5QrcodeSupportedFormats.UPC_E,
-      Html5QrcodeSupportedFormats.CODE_128,
-      Html5QrcodeSupportedFormats.ITF,
-    ];
-    const width = Math.min(window.innerWidth - 64, 520);
-    const qrWidth = Math.max(240, Math.min(width - 30, 380));
+    const instance = getScannerInstance();
 
-    await html5QrCode.start(
-      { facingMode: 'environment' },
-      {
-        fps: 12,
-        qrbox: { width: qrWidth, height: 150 },
-        aspectRatio: 1.777778,
-        formatsToSupport: formats,
-        disableFlip: false,
+    if (!backCameras.length && Html5Qrcode.getCameras) {
+      try {
+        const cams = await Html5Qrcode.getCameras();
+        const rear = cams.filter((c) => /back|rear|traseira|environment/i.test(c.label));
+        backCameras = rear.length ? rear : cams;
+      } catch {
+        backCameras = [];
+      }
+    }
+
+    const selectedCam = forceDeviceId
+      ? { deviceId: { exact: forceDeviceId } }
+      : backCameras[cameraIndex]?.id
+        ? { deviceId: { exact: backCameras[cameraIndex].id } }
+        : { facingMode: 'environment' };
+
+    const config = {
+      fps: 18,
+      qrbox: (vw, vh) => ({
+        width: Math.max(220, Math.floor(vw * 0.86)),
+        height: Math.max(120, Math.floor(vh * 0.48)),
+      }),
+      disableFlip: false,
+      videoConstraints: {
+        ...selectedCam,
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
       },
-      onScanSuccess,
-      () => {}
-    );
+    };
+
+    try {
+      await instance.start(selectedCam, config, onScanSuccess, () => {});
+    } catch {
+      await instance.start(
+        { facingMode: 'environment' },
+        { ...config, videoConstraints: { facingMode: 'environment' } },
+        onScanSuccess,
+        () => {}
+      );
+    }
 
     scannerRunning = true;
     $('#scannerPlaceholder').hidden = true;
+    $('#scannerReticle').classList.remove('hidden');
+    $('#scannerToolbar').classList.remove('hidden');
+
     const toggle = $('#toggleCamera');
     toggle.classList.add('running');
     toggle.querySelector('span').textContent = 'Parar câmera';
@@ -312,7 +433,9 @@ async function startScanner() {
     const st = $('#cameraStatus');
     st.classList.add('ready');
     st.querySelector('b').textContent = 'Câmera ativa';
-    st.querySelector('small').textContent = 'Centralize o código de barras dentro da área de leitura.';
+    st.querySelector('small').textContent = 'Alinhe o código na horizontal. Use 1.5x se for pequeno.';
+
+    await setupCameraCapabilities();
   } catch (e) {
     console.error(e);
     scannerRunning = false;
@@ -329,9 +452,11 @@ function onScanSuccess(decodedText) {
   $('#gtinInput').value = value;
   const found = findByGtin(value);
   if (found) {
-    navigator.vibrate?.(80);
     toast('Código lido: ' + value);
     stopScanner();
+  } else {
+    beep();
+    toast('Lido: ' + value + ' (não está no CSV)');
   }
 }
 
@@ -345,9 +470,14 @@ async function stopScanner() {
     }
   }
   scannerRunning = false;
+  torchOn = false;
+  zoomIdx = 0;
 
   const ph = $('#scannerPlaceholder');
   if (ph) ph.hidden = false;
+
+  $('#scannerReticle')?.classList.add('hidden');
+  $('#scannerToolbar')?.classList.add('hidden');
 
   const toggle = $('#toggleCamera');
   if (toggle) {
@@ -360,7 +490,32 @@ async function stopScanner() {
   if (st) {
     st.classList.remove('ready');
     st.querySelector('b').textContent = 'Leitura automática';
-    st.querySelector('small').textContent = 'EAN/GTIN será identificado sem precisar digitar.';
+    st.querySelector('small').textContent = 'Mantenha o código na horizontal e a ~15 cm da lente.';
+  }
+}
+
+async function scanFromPhoto(file) {
+  if (!products.length) {
+    alert('Importe o CSV atualizado primeiro.');
+    return;
+  }
+  if (!window.Html5Qrcode) return;
+  try {
+    toast('Lendo código da foto...');
+    if (scannerRunning) await stopScanner();
+    const instance = getScannerInstance();
+    const decoded = await instance.scanFile(file, false);
+    const value = String(decoded || '').replace(/\D/g, '');
+    if (value) {
+      $('#gtinInput').value = value;
+      const found = findByGtin(value);
+      if (found) toast('Código lido: ' + value);
+      else toast('Lido: ' + value + ' (não está no CSV)');
+    } else {
+      toast('Nenhum código encontrado na foto');
+    }
+  } catch {
+    toast('Não foi possível ler o código na foto');
   }
 }
 
@@ -519,6 +674,45 @@ async function init() {
   };
 
   $('#toggleCamera').onclick = () => (scannerRunning ? stopScanner() : startScanner());
+
+  $('#torchBtn').onclick = async () => {
+    if (!scannerRunning || !html5QrCode) return;
+    try {
+      torchOn = !torchOn;
+      await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
+      $('#torchBtn').classList.toggle('active', torchOn);
+    } catch {
+      torchOn = false;
+      toast('Lanterna indisponível neste aparelho');
+    }
+  };
+
+  $('#zoomBtn').onclick = async () => {
+    if (!scannerRunning || !html5QrCode || zoomLevels.length < 2) return;
+    zoomIdx = (zoomIdx + 1) % zoomLevels.length;
+    const z = zoomLevels[zoomIdx];
+    try {
+      await html5QrCode.applyVideoConstraints({ advanced: [{ zoom: z }] });
+      $('#zoomBtn').querySelector('span').textContent = z + 'x';
+      $('#zoomBtn').classList.toggle('active', z > 1);
+    } catch {
+      toast('Zoom indisponível');
+    }
+  };
+
+  $('#switchCamBtn').onclick = async () => {
+    if (backCameras.length <= 1) return;
+    cameraIndex = (cameraIndex + 1) % backCameras.length;
+    await stopScanner();
+    await startScanner(backCameras[cameraIndex].id);
+  };
+
+  $('#scanFileInput').onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) scanFromPhoto(file);
+    e.target.value = '';
+  };
+
   $('#gtinSearch').onclick = () => findByGtin($('#gtinInput').value);
   $('#gtinInput').onkeydown = (e) => {
     if (e.key === 'Enter') findByGtin(e.target.value);

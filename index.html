@@ -148,11 +148,31 @@
 
       <div class="scanner-frame">
         <div id="reader"></div>
-        <div class="scanner-reticle" aria-hidden="true">
+        <div id="scannerReticle" class="scanner-reticle hidden" aria-hidden="true">
           <span class="corner tl"></span>
           <span class="corner tr"></span>
           <span class="corner bl"></span>
           <span class="corner br"></span>
+          <span class="scan-beam"></span>
+        </div>
+        <div id="scannerToolbar" class="scanner-toolbar hidden">
+          <button id="torchBtn" class="tool-chip" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+            <span>Lanterna</span>
+          </button>
+          <button id="zoomBtn" class="tool-chip" type="button" hidden>
+            <span>1.5x</span>
+          </button>
+          <button id="switchCamBtn" class="tool-chip" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span>Câmera</span>
+          </button>
         </div>
         <div id="scannerPlaceholder" class="scanner-placeholder">
           <div class="camera-badge">
@@ -170,17 +190,29 @@
         <span class="status-indicator"></span>
         <div class="status-copy">
           <b>Leitura automática</b>
-          <small>EAN/GTIN será identificado sem precisar digitar.</small>
+          <small>Mantenha o código na horizontal e a ~15 cm da lente.</small>
         </div>
       </div>
 
-      <button id="toggleCamera" class="btn-primary btn-lg camera-toggle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-          <circle cx="12" cy="13" r="4"/>
-        </svg>
-        <span>Iniciar câmera</span>
-      </button>
+      <div class="scanner-actions-row">
+        <button id="toggleCamera" class="btn-primary btn-lg camera-toggle" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span>Iniciar câmera</span>
+        </button>
+
+        <label class="btn-outline btn-photo-scan" title="Ler código de uma foto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <span>Foto</span>
+          <input id="scanFileInput" type="file" accept="image/*" capture="environment">
+        </label>
+      </div>
 
       <div class="divider-label"><span>ou digite o código</span></div>
 
