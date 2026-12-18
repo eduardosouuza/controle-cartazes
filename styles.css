@@ -2199,3 +2199,9 @@ button:active:not(:disabled) {
     font-size: 12px;
   }
 }
+
+.meta-chip.low-margin {
+  background: var(--rose-soft);
+  color: var(--rose);
+  font-weight: 700;
+}

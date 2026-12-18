@@ -301,7 +301,14 @@
           <input id="searchInStock" type="checkbox">
           <span>Com estoque &gt; 0</span>
         </label>
-        <select id="searchSort" class="filter-select" aria-label="Ordenar busca">
+        <label class="filter-check-pill" for="searchLowMargin">
+          <input id="searchLowMargin" type="checkbox">
+          <span>Margem &lt; 10%</span>
+        </label>
+      </div>
+
+      <div class="filter-row">
+        <select id="searchSort" class="filter-select" style="grid-column: 1 / -1;" aria-label="Ordenar busca">
           <option value="">Ordenar: Padrão</option>
           <option value="name">Nome (A–Z)</option>
           <option value="stock-desc">Maior estoque</option>

@@ -232,6 +232,14 @@ function go(id) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
+function getProductMargin(p) {
+  const costNum = Number(p.cost || 0);
+  const priceNum = Number(p.price || 0);
+  if (Number(p.margin || 0) > 0) return Number(p.margin);
+  if (costNum > 0 && priceNum > 0) return ((priceNum - costNum) / costNum) * 100;
+  return null;
+}
+
 function productCard(p) {
   const added = posters.some((x) => x.code === p.code);
   const gtinLabel = p.gtins?.length
@@ -240,14 +248,9 @@ function productCard(p) {
   const stockNum = Number(p.stock || 0);
   const stockClass = stockNum > 0 ? 'ok' : 'low';
   const costNum = Number(p.cost || 0);
-  const priceNum = Number(p.price || 0);
-  const marginVal =
-    Number(p.margin || 0) > 0
-      ? Number(p.margin)
-      : costNum > 0 && priceNum > 0
-        ? ((priceNum - costNum) / costNum) * 100
-        : 0;
-  const marginStr = marginVal > 0 ? ` · ${marginVal.toFixed(1).replace('.', ',')}%` : '';
+  const marginVal = getProductMargin(p);
+  const isLowMargin = marginVal !== null && marginVal < 10;
+  const marginStr = marginVal !== null ? ` · ${marginVal.toFixed(1).replace('.', ',')}%` : '';
   const costLabel = costNum > 0 ? `${money(costNum)}${marginStr}` : '—';
   const entryLabel = p.lastEntry ? esc(p.lastEntry) : '—';
 
@@ -260,6 +263,7 @@ function productCard(p) {
         <span class="meta-chip">Cód. ${esc(p.code)}</span>
         <span class="meta-chip">${esc(p.department || 'Sem departamento')}</span>
         ${p.category ? `<span class="meta-chip">${esc(p.category)}</span>` : ''}
+        ${isLowMargin ? '<span class="meta-chip low-margin">Margem &lt; 10%</span>' : ''}
         ${gtinLabel}
       </div>
       <div class="product-kpis">
@@ -267,7 +271,7 @@ function productCard(p) {
           <span>Estoque</span>
           <b>${stockNum.toLocaleString('pt-BR')}</b>
         </div>
-        <div class="kpi-box">
+        <div class="kpi-box ${isLowMargin ? 'low' : ''}">
           <span>Custo / Margem</span>
           <b>${costLabel}</b>
         </div>
@@ -333,10 +337,11 @@ function search() {
   const dept = $('#searchDeptFilter')?.value || '';
   const cat = $('#searchCatFilter')?.value || '';
   const inStockOnly = $('#searchInStock')?.checked || false;
+  const lowMarginOnly = $('#searchLowMargin')?.checked || false;
   const sortBy = $('#searchSort')?.value || '';
   $('#clearSearch').hidden = !input.value.length;
 
-  if (q.length < 2 && !dept && !cat) {
+  if (q.length < 2 && !dept && !cat && !lowMarginOnly) {
     $('#results').innerHTML = '';
     $('#searchHint').classList.remove('hidden');
     return;
@@ -347,6 +352,10 @@ function search() {
     if (dept && p.department !== dept) return false;
     if (cat && p.category !== cat) return false;
     if (inStockOnly && Number(p.stock || 0) <= 0) return false;
+    if (lowMarginOnly) {
+      const m = getProductMargin(p);
+      if (m === null || m >= 10) return false;
+    }
     if (q.length >= 2) {
       return (
         p.code.toLowerCase().includes(q) ||
@@ -1092,6 +1101,7 @@ async function init() {
   };
   $('#searchCatFilter').onchange = search;
   $('#searchInStock').onchange = search;
+  $('#searchLowMargin').onchange = search;
   $('#searchSort').onchange = search;
   $('#changeDeptFilter').onchange = () => {
     populateFilters();
