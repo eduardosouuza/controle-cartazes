@@ -648,6 +648,15 @@ function syncPosterButtons(code) {
   });
 }
 
+function syncAllPosterButtons() {
+  const setCodes = new Set(posters.map((x) => x.code));
+  $$('[data-poster-btn]').forEach((btn) => {
+    const added = setCodes.has(btn.dataset.posterBtn);
+    btn.classList.toggle('added', added);
+    btn.textContent = added ? '✓ Na lista' : '+ Adicionar placa';
+  });
+}
+
 async function addPoster(code) {
   if (posters.some((x) => x.code === code)) {
     toast('Produto já está na lista');
@@ -656,25 +665,26 @@ async function addPoster(code) {
   const p = products.find((x) => x.code === code);
   if (!p) return;
 
-  posters.unshift({ ...p, addedAt: new Date().toISOString() });
+  const addedAt = new Date().toISOString();
+  posters.unshift({ ...p, addedAt });
   await set('posters', posters);
   updateUI();
   syncPosterButtons(code);
   toast('Placa adicionada');
 
   if (sb) {
-    sb.from('posters')
-      .upsert({
-        code: p.code,
-        description: p.description,
-        price: p.price,
-        gtins: p.gtins || [],
-        department: p.department || '',
-        added_at: posters[0].addedAt,
-      })
-      .then(({ error }) => {
-        if (error) console.warn('Erro ao sincronizar placa:', error.message);
-      });
+    const { error } = await sb.from('posters').upsert({
+      code: p.code,
+      description: p.description,
+      price: p.price,
+      gtins: p.gtins || [],
+      department: p.department || '',
+      added_at: addedAt,
+    });
+    if (error) {
+      console.warn('Erro ao sincronizar placa:', error.message);
+      toast('Aviso: placa salva só neste aparelho');
+    }
   }
 }
 
@@ -686,12 +696,8 @@ async function removePoster(code) {
   renderPosters();
 
   if (sb) {
-    sb.from('posters')
-      .delete()
-      .eq('code', code)
-      .then(({ error }) => {
-        if (error) console.warn('Erro ao remover placa na nuvem:', error.message);
-      });
+    const { error } = await sb.from('posters').delete().eq('code', code);
+    if (error) console.warn('Erro ao remover placa na nuvem:', error.message);
   }
 }
 
@@ -1083,7 +1089,22 @@ async function init() {
   initCloud();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        window.addEventListener('focus', () => reg.update().catch(() => {}));
+      })
+      .catch(() => {});
+
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloading) {
+        reloading = true;
+        window.location.reload();
+      }
+    });
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -1101,10 +1122,21 @@ async function init() {
     }
   };
 
+  const triggerSync = () => {
+    if (sb && navigator.onLine && !document.hidden) syncFromCloud(false);
+  };
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopScanner();
-    else if (sb) syncFromCloud(false);
+    else triggerSync();
   });
+  window.addEventListener('focus', triggerSync);
+  window.addEventListener('pageshow', triggerSync);
+  window.addEventListener('online', () => {
+    triggerSync();
+    subscribeRealtime();
+  });
+  setInterval(triggerSync, 8000);
 }
 
 init();
@@ -1229,6 +1261,7 @@ async function syncFromCloud(showFeedback = false) {
     }
 
     updateUI();
+    syncAllPosterButtons();
     if ($('#posters').classList.contains('active')) renderPosters();
     if ($('#changes').classList.contains('active')) renderChanges();
 
