@@ -161,6 +161,9 @@ function parseCSV(text) {
 async function importFile(file) {
   try {
     toast('Processando CSV...');
+    if (sb && !products.length) {
+      await syncFromCloud(false);
+    }
     const text = new TextDecoder('windows-1252').decode(await file.arrayBuffer());
     const incoming = parseCSV(text);
     const old = new Map(products.map((p) => [p.code, p]));
@@ -1185,6 +1188,7 @@ async function pushCatalogToCloud(updatedAt) {
       .from('catalog')
       .upload('products.json', payload, {
         upsert: true,
+        cacheControl: '0',
         contentType: 'application/json',
       });
     if (uploadErr) throw uploadErr;
@@ -1222,13 +1226,28 @@ async function syncFromCloud(showFeedback = false) {
     if (metaErr) throw metaErr;
 
     let catalogUpdated = false;
-    if (meta && (!localUpdatedAt || !products.length || new Date(meta.updated_at) > new Date(localUpdatedAt))) {
-      const { data: fileBlob, error: dlErr } = await sb.storage
-        .from('catalog')
-        .download('products.json');
-      if (dlErr) throw dlErr;
+    const isNewerCatalog =
+      meta && (!localUpdatedAt || !products.length || meta.updated_at !== localUpdatedAt);
 
-      const parsed = JSON.parse(await fileBlob.text());
+    if (isNewerCatalog) {
+      let parsed = null;
+      const { data: signed } = await sb.storage
+        .from('catalog')
+        .createSignedUrl('products.json', 60);
+
+      if (signed?.signedUrl) {
+        const res = await fetch(`${signed.signedUrl}&cb=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) parsed = await res.json();
+      }
+
+      if (!parsed) {
+        const { data: fileBlob, error: dlErr } = await sb.storage
+          .from('catalog')
+          .download('products.json');
+        if (dlErr) throw dlErr;
+        parsed = JSON.parse(await fileBlob.text());
+      }
+
       if (Array.isArray(parsed)) {
         products = parsed;
         changes = Array.isArray(meta.changes) ? meta.changes : [];
@@ -1262,6 +1281,7 @@ async function syncFromCloud(showFeedback = false) {
 
     updateUI();
     syncAllPosterButtons();
+    if ($('#search').classList.contains('active')) search();
     if ($('#posters').classList.contains('active')) renderPosters();
     if ($('#changes').classList.contains('active')) renderChanges();
 
