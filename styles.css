@@ -1943,3 +1943,27 @@ button:active:not(:disabled) {
   background: var(--primary-soft);
   color: var(--primary);
 }
+
+.btn-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-md);
+  padding: 13px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  background: #16a34a;
+  color: #ffffff;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 20px -6px rgba(22, 163, 74, 0.45);
+}
+
+.btn-whatsapp:hover {
+  background: #15803d;
+}
+
+.btn-whatsapp svg {
+  width: 18px;
+  height: 18px;
+}

@@ -700,6 +700,7 @@ function renderPosters() {
   $('#clearPosters').classList.toggle('hidden', !hasPosters);
   $('#posterActions').classList.toggle('hidden', !hasPosters);
   $('#printControls').classList.toggle('hidden', !hasPosters);
+  $('#whatsappBtn').classList.toggle('hidden', !hasPosters);
 
   $('#posterList').innerHTML =
     posters
@@ -1034,6 +1035,20 @@ async function init() {
     );
 
   $('#printPostersBtn').onclick = printPosters;
+
+  $('#whatsappBtn').onclick = () => {
+    if (!posters.length) {
+      toast('Adicione placas antes de enviar');
+      return;
+    }
+    const lines = posters.map(
+      (p) => `• *${p.description}*\n  Cód: ${p.code} | Preço: ${money(p.price)}`
+    );
+    const codes = posters.map((p) => p.code).join(',');
+    const msg = `*Solicitação de Cartazes (${posters.length})*\n\n${lines.join('\n\n')}\n\nCódigos: ${codes}`;
+    const url = `https://wa.me/5552984512195?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank', 'noopener');
+  };
 
   $('#clearPosters').onclick = async () => {
     if (confirm('Limpar toda a lista de placas?')) {
