@@ -987,6 +987,47 @@ async function init() {
     $('#searchInput').focus();
   };
 
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceBtn = $('#voiceSearchBtn');
+  if (!SpeechRec && voiceBtn) {
+    voiceBtn.hidden = true;
+  } else if (SpeechRec && voiceBtn) {
+    let rec = null;
+    let listening = false;
+    voiceBtn.onclick = () => {
+      if (listening && rec) {
+        rec.stop();
+        return;
+      }
+      rec = new SpeechRec();
+      rec.lang = 'pt-BR';
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      listening = true;
+      voiceBtn.classList.add('listening');
+      toast('Ouvindo... fale o produto');
+
+      rec.onresult = (e) => {
+        const transcript = Array.from(e.results)
+          .map((r) => r[0].transcript)
+          .join(' ')
+          .trim();
+        $('#searchInput').value = transcript;
+        search();
+      };
+      rec.onerror = () => {
+        listening = false;
+        voiceBtn.classList.remove('listening');
+        toast('Não foi possível usar o microfone');
+      };
+      rec.onend = () => {
+        listening = false;
+        voiceBtn.classList.remove('listening');
+      };
+      rec.start();
+    };
+  }
+
   $('#continuousScan').checked = localStorage.getItem('continuousScan') === '1';
   $('#continuousScan').onchange = (e) =>
     localStorage.setItem('continuousScan', e.target.checked ? '1' : '0');
