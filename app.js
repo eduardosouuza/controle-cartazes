@@ -18,6 +18,9 @@ let torchOn = false;
 let zoomLevels = [1, 1.5, 2];
 let zoomIdx = 0;
 let audioCtx = null;
+let sb = null;
+let sbUser = null;
+let syncingCloud = false;
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -167,12 +170,13 @@ async function importFile(file) {
 
     products = incoming;
     gtinCount = new Set(products.flatMap((p) => p.gtins || [])).size;
+    const nowIso = new Date().toISOString();
 
     await Promise.all([
       set('products', products),
       set('changes', changes),
       set('newCount', newCount),
-      set('updatedAt', new Date().toISOString()),
+      set('updatedAt', nowIso),
     ]);
 
     updateUI();
@@ -183,6 +187,10 @@ async function importFile(file) {
       <p><strong>${products.length.toLocaleString('pt-BR')}</strong> produtos únicos · <strong>${gtinCount.toLocaleString('pt-BR')}</strong> GTINs · ${newCount} novos · ${changes.length} preços alterados</p>
     `;
     toast('Base atualizada!');
+
+    if (sb && sbUser) {
+      await pushCatalogToCloud(nowIso);
+    }
   } catch (e) {
     alert('Não foi possível importar: ' + e.message);
   }
@@ -549,6 +557,22 @@ async function addPoster(code) {
   updateUI();
   syncPosterButtons(code);
   toast('Placa adicionada');
+
+  if (sb && sbUser) {
+    sb.from('posters')
+      .upsert({
+        code: p.code,
+        description: p.description,
+        price: p.price,
+        gtins: p.gtins || [],
+        department: p.department || '',
+        added_at: posters[0].addedAt,
+        added_by: sbUser.id,
+      })
+      .then(({ error }) => {
+        if (error) console.warn('Erro ao sincronizar placa:', error.message);
+      });
+  }
 }
 
 async function removePoster(code) {
@@ -557,6 +581,15 @@ async function removePoster(code) {
   updateUI();
   syncPosterButtons(code);
   renderPosters();
+
+  if (sb && sbUser) {
+    sb.from('posters')
+      .delete()
+      .eq('code', code)
+      .then(({ error }) => {
+        if (error) console.warn('Erro ao remover placa na nuvem:', error.message);
+      });
+  }
 }
 
 function renderPosters() {
@@ -758,8 +791,15 @@ async function init() {
       await set('posters', posters);
       updateUI();
       renderPosters();
+      if (sb && sbUser) {
+        sb.from('posters').delete().neq('code', '').then(({ error }) => {
+          if (error) console.warn('Erro ao limpar placas na nuvem:', error.message);
+        });
+      }
     }
   };
+
+  initCloud();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -786,3 +826,244 @@ async function init() {
 }
 
 init();
+
+
+// --- Integração Supabase (Base + Placas na Nuvem) ---
+
+function getSbConfig() {
+  const cfg = window.APP_CONFIG || {};
+  const url = (cfg.SUPABASE_URL || localStorage.getItem('sb_url') || '').trim();
+  const key = (cfg.SUPABASE_ANON_KEY || localStorage.getItem('sb_key') || '').trim();
+  return { url, key };
+}
+
+function updateCloudUI(forceShowConfig = false) {
+  const { url, key } = getSbConfig();
+  const hasConfig = Boolean(url && key);
+
+  const cloudBtn = $('#cloudBtn');
+  const cloudBtnText = $('#cloudBtnText');
+  cloudBtn.classList.toggle('connected', Boolean(sbUser));
+  cloudBtnText.textContent = sbUser ? 'Sincronizado' : hasConfig ? 'Entrar' : 'Nuvem';
+
+  $('#sbUrl').value = url;
+  $('#sbKey').value = key;
+
+  const configBox = $('#cloudConfigBox');
+  const authBox = $('#cloudAuthBox');
+  const connectedBox = $('#cloudConnectedBox');
+
+  if (!hasConfig || forceShowConfig) {
+    configBox.classList.remove('hidden');
+    authBox.classList.add('hidden');
+    connectedBox.classList.add('hidden');
+  } else if (!sbUser) {
+    configBox.classList.add('hidden');
+    authBox.classList.remove('hidden');
+    connectedBox.classList.add('hidden');
+  } else {
+    configBox.classList.add('hidden');
+    authBox.classList.add('hidden');
+    connectedBox.classList.remove('hidden');
+    $('#connectedEmail').textContent = sbUser.email || 'Usuário conectado';
+  }
+}
+
+async function pushCatalogToCloud(updatedAt) {
+  if (!sb || !sbUser) return;
+  try {
+    toast('Enviando base para a nuvem...');
+    const payload = new Blob([JSON.stringify(products)], { type: 'application/json' });
+
+    const { error: uploadErr } = await sb.storage
+      .from('catalog')
+      .upload('products.json', payload, {
+        upsert: true,
+        contentType: 'application/json',
+      });
+    if (uploadErr) throw uploadErr;
+
+    const { error: metaErr } = await sb.from('catalog_meta').upsert({
+      id: 'default',
+      products_count: products.length,
+      gtins_count: gtinCount,
+      new_count: newCount,
+      changes,
+      updated_at: updatedAt,
+      updated_by: sbUser.id,
+    });
+    if (metaErr) throw metaErr;
+
+    $('#cloudSyncMeta').textContent = `Enviado em ${new Date(updatedAt).toLocaleString('pt-BR')}`;
+    toast('Base salva na nuvem!');
+  } catch (e) {
+    console.error('Erro ao enviar base para Supabase:', e);
+    toast('Salvo localmente (erro ao enviar à nuvem)');
+  }
+}
+
+async function syncFromCloud(showFeedback = false) {
+  if (!sb || !sbUser || syncingCloud) return;
+  syncingCloud = true;
+  try {
+    const localUpdatedAt = await get('updatedAt');
+
+    const { data: meta, error: metaErr } = await sb
+      .from('catalog_meta')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle();
+
+    if (metaErr) throw metaErr;
+
+    let catalogUpdated = false;
+    if (meta && (!localUpdatedAt || !products.length || new Date(meta.updated_at) > new Date(localUpdatedAt))) {
+      const { data: fileBlob, error: dlErr } = await sb.storage
+        .from('catalog')
+        .download('products.json');
+      if (dlErr) throw dlErr;
+
+      const parsed = JSON.parse(await fileBlob.text());
+      if (Array.isArray(parsed)) {
+        products = parsed;
+        changes = Array.isArray(meta.changes) ? meta.changes : [];
+        newCount = meta.new_count || 0;
+        await Promise.all([
+          set('products', products),
+          set('changes', changes),
+          set('newCount', newCount),
+          set('updatedAt', meta.updated_at),
+        ]);
+        catalogUpdated = true;
+      }
+    }
+
+    const { data: cloudPosters, error: postersErr } = await sb
+      .from('posters')
+      .select('*')
+      .order('added_at', { ascending: false });
+
+    if (!postersErr && Array.isArray(cloudPosters)) {
+      posters = cloudPosters.map((p) => ({
+        code: p.code,
+        description: p.description,
+        price: Number(p.price || 0),
+        gtins: Array.isArray(p.gtins) ? p.gtins : [],
+        department: p.department || '',
+        addedAt: p.added_at,
+      }));
+      await set('posters', posters);
+    }
+
+    updateUI();
+    if ($('#posters').classList.contains('active')) renderPosters();
+    if ($('#changes').classList.contains('active')) renderChanges();
+
+    const syncLabel = meta?.updated_at
+      ? `Última base: ${new Date(meta.updated_at).toLocaleString('pt-BR')}`
+      : 'Sincronizado com a nuvem';
+    $('#cloudSyncMeta').textContent = syncLabel;
+
+    if (showFeedback || catalogUpdated) {
+      toast(catalogUpdated ? 'Base atualizada da nuvem!' : 'Tudo sincronizado!');
+    }
+  } catch (e) {
+    console.warn('Falha na sincronização:', e);
+    if (showFeedback) toast('Erro ao sincronizar: ' + (e.message || 'verifique a conexão'));
+  } finally {
+    syncingCloud = false;
+  }
+}
+
+function connectSupabaseClient() {
+  const { url, key } = getSbConfig();
+  if (!url || !key || !window.supabase?.createClient) {
+    sb = null;
+    sbUser = null;
+    updateCloudUI();
+    return;
+  }
+
+  sb = window.supabase.createClient(url, key);
+  sb.auth.getSession().then(({ data }) => {
+    sbUser = data?.session?.user || null;
+    updateCloudUI();
+    if (sbUser) syncFromCloud(false);
+  });
+
+  sb.auth.onAuthStateChange((_event, session) => {
+    const prevId = sbUser?.id;
+    sbUser = session?.user || null;
+    updateCloudUI();
+    if (sbUser && sbUser.id !== prevId) {
+      syncFromCloud(true);
+    }
+  });
+}
+
+function initCloud() {
+  const modal = $('#cloudModal');
+  $('#cloudBtn').onclick = () => {
+    updateCloudUI();
+    modal.classList.remove('hidden');
+  };
+  $('#closeCloudModal').onclick = () => modal.classList.add('hidden');
+  modal.onclick = (e) => {
+    if (e.target === modal) modal.classList.add('hidden');
+  };
+
+  $('#saveSbConfig').onclick = () => {
+    const url = $('#sbUrl').value.trim();
+    const key = $('#sbKey').value.trim();
+    if (!url.startsWith('http') || key.length < 20) {
+      toast('Informe URL e Anon Key válidas');
+      return;
+    }
+    localStorage.setItem('sb_url', url);
+    localStorage.setItem('sb_key', key);
+    connectSupabaseClient();
+    toast('Conexão salva! Faça login.');
+  };
+
+  $('#editConfigToggle').onclick = () => updateCloudUI(true);
+
+  $('#loginBtn').onclick = async () => {
+    if (!sb) return;
+    const email = $('#authEmail').value.trim();
+    const password = $('#authPass').value;
+    if (!email || !password) return toast('Preencha e-mail e senha');
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) toast('Erro: ' + error.message);
+    else {
+      toast('Conectado!');
+      modal.classList.add('hidden');
+    }
+  };
+
+  $('#signupBtn').onclick = async () => {
+    if (!sb) return;
+    const email = $('#authEmail').value.trim();
+    const password = $('#authPass').value;
+    if (!email || password.length < 6) return toast('Senha mínima de 6 caracteres');
+    const { data, error } = await sb.auth.signUp({ email, password });
+    if (error) toast('Erro: ' + error.message);
+    else if (data?.session) {
+      toast('Conta criada e conectada!');
+      modal.classList.add('hidden');
+    } else {
+      toast('Conta criada! Verifique seu e-mail ou desative confirmação no Supabase.');
+    }
+  };
+
+  $('#syncNowBtn').onclick = () => syncFromCloud(true);
+
+  $('#logoutBtn').onclick = async () => {
+    if (!sb) return;
+    await sb.auth.signOut();
+    sbUser = null;
+    updateCloudUI();
+    toast('Desconectado');
+  };
+
+  connectSupabaseClient();
+}

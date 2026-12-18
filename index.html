@@ -31,14 +31,23 @@
         </small>
       </div>
     </div>
-    <button id="installBtn" class="btn-install" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-        <polyline points="7 10 12 15 17 10"/>
-        <line x1="12" y1="15" x2="12" y2="3"/>
-      </svg>
-      Instalar
-    </button>
+    <div class="header-actions">
+      <button id="cloudBtn" class="btn-cloud" type="button">
+        <span class="cloud-dot"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+        </svg>
+        <span id="cloudBtnText">Nuvem</span>
+      </button>
+      <button id="installBtn" class="btn-install" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Instalar
+      </button>
+    </div>
   </header>
 
   <main class="app-main">
@@ -335,9 +344,58 @@
     </button>
   </nav>
 
+  <div id="cloudModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h3 id="cloudModalTitle">Sincronização na Nuvem</h3>
+          <p id="cloudUserInfo" class="modal-subtitle">Compartilhe a base CSV e a lista de placas entre PC e celular.</p>
+        </div>
+        <button id="closeCloudModal" class="clear-btn" type="button" aria-label="Fechar">×</button>
+      </div>
+
+      <div id="cloudConfigBox" class="cloud-section">
+        <label class="field-label" for="sbUrl">Supabase URL</label>
+        <input id="sbUrl" class="field-input" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off">
+
+        <label class="field-label" for="sbKey">Supabase Anon Key</label>
+        <input id="sbKey" class="field-input" type="text" placeholder="eyJ..." autocomplete="off">
+
+        <button id="saveSbConfig" class="btn-secondary full-btn" type="button">Salvar conexão Supabase</button>
+      </div>
+
+      <div id="cloudAuthBox" class="cloud-section hidden">
+        <label class="field-label" for="authEmail">E-mail da loja</label>
+        <input id="authEmail" class="field-input" type="email" placeholder="loja@empresa.com" autocomplete="email">
+
+        <label class="field-label" for="authPass">Senha</label>
+        <input id="authPass" class="field-input" type="password" placeholder="••••••••" autocomplete="current-password">
+
+        <div class="modal-btn-row">
+          <button id="loginBtn" class="btn-primary" type="button">Entrar</button>
+          <button id="signupBtn" class="btn-outline" type="button">Criar conta</button>
+        </div>
+      </div>
+
+      <div id="cloudConnectedBox" class="cloud-section hidden">
+        <div class="cloud-connected-card">
+          <b id="connectedEmail">-</b>
+          <small id="cloudSyncMeta">Conectado ao Supabase</small>
+        </div>
+        <div class="modal-btn-row">
+          <button id="syncNowBtn" class="btn-primary" type="button">Sincronizar agora</button>
+          <button id="logoutBtn" class="btn-secondary" type="button">Sair</button>
+        </div>
+        <button id="editConfigToggle" class="btn-link" type="button">Alterar URL / Anon Key</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

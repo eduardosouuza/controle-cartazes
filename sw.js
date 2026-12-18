@@ -1,8 +1,9 @@
-const CACHE = 'cartazes-v6';
+const CACHE = 'cartazes-v7';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './config.js',
   './app.js',
   './manifest.webmanifest',
   './icon.svg',
@@ -21,7 +22,13 @@ self.addEventListener('activate', (e) =>
 );
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('cdnjs.cloudflare.com')) return;
+  if (
+    e.request.url.includes('cdnjs.cloudflare.com') ||
+    e.request.url.includes('cdn.jsdelivr.net') ||
+    e.request.url.includes('.supabase.co')
+  ) {
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((r) => {
