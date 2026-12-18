@@ -2162,3 +2162,40 @@ button:active:not(:disabled) {
   width: 18px;
   height: 18px;
 }
+
+@media (max-width: 440px) {
+  .app-header {
+    padding: 10px 12px;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    gap: 8px;
+  }
+
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-text strong {
+    font-size: 14.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-actions {
+    gap: 6px;
+  }
+
+  #cloudBtnText {
+    display: none;
+  }
+
+  .btn-cloud {
+    padding: 8px 9px;
+  }
+
+  .btn-install {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+}
