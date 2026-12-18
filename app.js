@@ -19,7 +19,6 @@ let zoomLevels = [1, 1.5, 2];
 let zoomIdx = 0;
 let audioCtx = null;
 let sb = null;
-let sbUser = null;
 let syncingCloud = false;
 
 const $ = (s) => document.querySelector(s);
@@ -188,7 +187,7 @@ async function importFile(file) {
     `;
     toast('Base atualizada!');
 
-    if (sb && sbUser) {
+    if (sb) {
       await pushCatalogToCloud(nowIso);
     }
   } catch (e) {
@@ -558,7 +557,7 @@ async function addPoster(code) {
   syncPosterButtons(code);
   toast('Placa adicionada');
 
-  if (sb && sbUser) {
+  if (sb) {
     sb.from('posters')
       .upsert({
         code: p.code,
@@ -567,7 +566,6 @@ async function addPoster(code) {
         gtins: p.gtins || [],
         department: p.department || '',
         added_at: posters[0].addedAt,
-        added_by: sbUser.id,
       })
       .then(({ error }) => {
         if (error) console.warn('Erro ao sincronizar placa:', error.message);
@@ -582,7 +580,7 @@ async function removePoster(code) {
   syncPosterButtons(code);
   renderPosters();
 
-  if (sb && sbUser) {
+  if (sb) {
     sb.from('posters')
       .delete()
       .eq('code', code)
@@ -791,7 +789,7 @@ async function init() {
       await set('posters', posters);
       updateUI();
       renderPosters();
-      if (sb && sbUser) {
+      if (sb) {
         sb.from('posters').delete().neq('code', '').then(({ error }) => {
           if (error) console.warn('Erro ao limpar placas na nuvem:', error.message);
         });
@@ -843,34 +841,26 @@ function updateCloudUI(forceShowConfig = false) {
 
   const cloudBtn = $('#cloudBtn');
   const cloudBtnText = $('#cloudBtnText');
-  cloudBtn.classList.toggle('connected', Boolean(sbUser));
-  cloudBtnText.textContent = sbUser ? 'Sincronizado' : hasConfig ? 'Entrar' : 'Nuvem';
+  cloudBtn.classList.toggle('connected', Boolean(sb));
+  cloudBtnText.textContent = sb ? 'Nuvem' : 'Configurar';
 
   $('#sbUrl').value = url;
   $('#sbKey').value = key;
 
   const configBox = $('#cloudConfigBox');
-  const authBox = $('#cloudAuthBox');
   const connectedBox = $('#cloudConnectedBox');
 
   if (!hasConfig || forceShowConfig) {
     configBox.classList.remove('hidden');
-    authBox.classList.add('hidden');
-    connectedBox.classList.add('hidden');
-  } else if (!sbUser) {
-    configBox.classList.add('hidden');
-    authBox.classList.remove('hidden');
     connectedBox.classList.add('hidden');
   } else {
     configBox.classList.add('hidden');
-    authBox.classList.add('hidden');
     connectedBox.classList.remove('hidden');
-    $('#connectedEmail').textContent = sbUser.email || 'Usuário conectado';
   }
 }
 
 async function pushCatalogToCloud(updatedAt) {
-  if (!sb || !sbUser) return;
+  if (!sb) return;
   try {
     toast('Enviando base para a nuvem...');
     const payload = new Blob([JSON.stringify(products)], { type: 'application/json' });
@@ -890,7 +880,6 @@ async function pushCatalogToCloud(updatedAt) {
       new_count: newCount,
       changes,
       updated_at: updatedAt,
-      updated_by: sbUser.id,
     });
     if (metaErr) throw metaErr;
 
@@ -903,7 +892,7 @@ async function pushCatalogToCloud(updatedAt) {
 }
 
 async function syncFromCloud(showFeedback = false) {
-  if (!sb || !sbUser || syncingCloud) return;
+  if (!sb || syncingCloud) return;
   syncingCloud = true;
   try {
     const localUpdatedAt = await get('updatedAt');
@@ -979,26 +968,13 @@ function connectSupabaseClient() {
   const { url, key } = getSbConfig();
   if (!url || !key || !window.supabase?.createClient) {
     sb = null;
-    sbUser = null;
     updateCloudUI();
     return;
   }
 
   sb = window.supabase.createClient(url, key);
-  sb.auth.getSession().then(({ data }) => {
-    sbUser = data?.session?.user || null;
-    updateCloudUI();
-    if (sbUser) syncFromCloud(false);
-  });
-
-  sb.auth.onAuthStateChange((_event, session) => {
-    const prevId = sbUser?.id;
-    sbUser = session?.user || null;
-    updateCloudUI();
-    if (sbUser && sbUser.id !== prevId) {
-      syncFromCloud(true);
-    }
-  });
+  updateCloudUI();
+  syncFromCloud(false);
 }
 
 function initCloud() {
@@ -1022,48 +998,11 @@ function initCloud() {
     localStorage.setItem('sb_url', url);
     localStorage.setItem('sb_key', key);
     connectSupabaseClient();
-    toast('Conexão salva! Faça login.');
+    toast('Conexão salva!');
   };
 
   $('#editConfigToggle').onclick = () => updateCloudUI(true);
-
-  $('#loginBtn').onclick = async () => {
-    if (!sb) return;
-    const email = $('#authEmail').value.trim();
-    const password = $('#authPass').value;
-    if (!email || !password) return toast('Preencha e-mail e senha');
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) toast('Erro: ' + error.message);
-    else {
-      toast('Conectado!');
-      modal.classList.add('hidden');
-    }
-  };
-
-  $('#signupBtn').onclick = async () => {
-    if (!sb) return;
-    const email = $('#authEmail').value.trim();
-    const password = $('#authPass').value;
-    if (!email || password.length < 6) return toast('Senha mínima de 6 caracteres');
-    const { data, error } = await sb.auth.signUp({ email, password });
-    if (error) toast('Erro: ' + error.message);
-    else if (data?.session) {
-      toast('Conta criada e conectada!');
-      modal.classList.add('hidden');
-    } else {
-      toast('Conta criada! Verifique seu e-mail ou desative confirmação no Supabase.');
-    }
-  };
-
   $('#syncNowBtn').onclick = () => syncFromCloud(true);
-
-  $('#logoutBtn').onclick = async () => {
-    if (!sb) return;
-    await sb.auth.signOut();
-    sbUser = null;
-    updateCloudUI();
-    toast('Desconectado');
-  };
 
   connectSupabaseClient();
 }

@@ -349,12 +349,12 @@
       <div class="modal-header">
         <div>
           <h3 id="cloudModalTitle">Sincronização na Nuvem</h3>
-          <p id="cloudUserInfo" class="modal-subtitle">Compartilhe a base CSV e a lista de placas entre PC e celular.</p>
+          <p id="cloudUserInfo" class="modal-subtitle">Base CSV e lista de placas sincronizadas automaticamente entre PC e celular.</p>
         </div>
         <button id="closeCloudModal" class="clear-btn" type="button" aria-label="Fechar">×</button>
       </div>
 
-      <div id="cloudConfigBox" class="cloud-section">
+      <div id="cloudConfigBox" class="cloud-section hidden">
         <label class="field-label" for="sbUrl">Supabase URL</label>
         <input id="sbUrl" class="field-input" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off">
 
@@ -364,28 +364,12 @@
         <button id="saveSbConfig" class="btn-secondary full-btn" type="button">Salvar conexão Supabase</button>
       </div>
 
-      <div id="cloudAuthBox" class="cloud-section hidden">
-        <label class="field-label" for="authEmail">E-mail da loja</label>
-        <input id="authEmail" class="field-input" type="email" placeholder="loja@empresa.com" autocomplete="email">
-
-        <label class="field-label" for="authPass">Senha</label>
-        <input id="authPass" class="field-input" type="password" placeholder="••••••••" autocomplete="current-password">
-
-        <div class="modal-btn-row">
-          <button id="loginBtn" class="btn-primary" type="button">Entrar</button>
-          <button id="signupBtn" class="btn-outline" type="button">Criar conta</button>
-        </div>
-      </div>
-
-      <div id="cloudConnectedBox" class="cloud-section hidden">
+      <div id="cloudConnectedBox" class="cloud-section">
         <div class="cloud-connected-card">
-          <b id="connectedEmail">-</b>
-          <small id="cloudSyncMeta">Conectado ao Supabase</small>
+          <b id="connectedEmail">Nuvem conectada</b>
+          <small id="cloudSyncMeta">Sincronização automática ativa</small>
         </div>
-        <div class="modal-btn-row">
-          <button id="syncNowBtn" class="btn-primary" type="button">Sincronizar agora</button>
-          <button id="logoutBtn" class="btn-secondary" type="button">Sair</button>
-        </div>
+        <button id="syncNowBtn" class="btn-primary full-btn" type="button">Sincronizar agora</button>
         <button id="editConfigToggle" class="btn-link" type="button">Alterar URL / Anon Key</button>
       </div>
     </div>
