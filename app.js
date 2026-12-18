@@ -645,6 +645,7 @@ function renderPosters() {
   const hasPosters = posters.length > 0;
   $('#clearPosters').classList.toggle('hidden', !hasPosters);
   $('#posterActions').classList.toggle('hidden', !hasPosters);
+  $('#printControls').classList.toggle('hidden', !hasPosters);
 
   $('#posterList').innerHTML =
     posters
@@ -804,6 +805,29 @@ function updateUI() {
   populateFilters();
 }
 
+function printPosters() {
+  if (!posters.length) {
+    toast('Adicione placas antes de imprimir');
+    return;
+  }
+  const fmt = $('#printFormat')?.value || 'a4';
+  const sheet = $('#printSheet');
+  sheet.className = `print-sheet fmt-${fmt}`;
+  sheet.innerHTML = posters
+    .map(
+      (p) => `
+      <article class="poster-print-card">
+        <div class="ppc-tag">OFERTA</div>
+        <div class="ppc-desc">${esc(p.description)}</div>
+        <div class="ppc-price">${money(p.price)}</div>
+        <div class="ppc-meta">Cód. ${esc(p.code)}${p.gtins?.[0] ? ` · GTIN ${esc(p.gtins[0])}` : ''}</div>
+      </article>
+    `
+    )
+    .join('');
+  window.print();
+}
+
 function toast(t) {
   const e = $('#toast');
   e.textContent = t;
@@ -908,6 +932,8 @@ async function init() {
           .join('\n'),
       'text/csv'
     );
+
+  $('#printPostersBtn').onclick = printPosters;
 
   $('#clearPosters').onclick = async () => {
     if (confirm('Limpar toda a lista de placas?')) {

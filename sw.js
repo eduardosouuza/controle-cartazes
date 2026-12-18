@@ -1,4 +1,4 @@
-const CACHE = 'cartazes-v10';
+const CACHE = 'cartazes-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ self.addEventListener('activate', (e) =>
 );
 
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
   if (
     e.request.url.includes('cdnjs.cloudflare.com') ||
     e.request.url.includes('cdn.jsdelivr.net') ||

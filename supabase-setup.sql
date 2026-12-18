@@ -22,6 +22,10 @@ create table if not exists public.posters (
 );
 
 -- 3. Ativar Row Level Security (RLS) com acesso direto (sem login)
+grant usage on schema public to anon, authenticated;
+grant all on table public.catalog_meta to anon, authenticated;
+grant all on table public.posters to anon, authenticated;
+
 alter table public.catalog_meta enable row level security;
 alter table public.posters enable row level security;
 
