@@ -805,6 +805,13 @@ function updateUI() {
   populateFilters();
 }
 
+function splitPriceParts(v) {
+  const num = Number(v || 0);
+  const [intRaw, dec] = num.toFixed(2).split('.');
+  const intFmt = Number(intRaw).toLocaleString('pt-BR');
+  return { intPart: intFmt, decPart: dec };
+}
+
 function printPosters() {
   if (!posters.length) {
     toast('Adicione placas antes de imprimir');
@@ -814,16 +821,26 @@ function printPosters() {
   const sheet = $('#printSheet');
   sheet.className = `print-sheet fmt-${fmt}`;
   sheet.innerHTML = posters
-    .map(
-      (p) => `
+    .map((p) => {
+      const { intPart, decPart } = splitPriceParts(p.price);
+      return `
       <article class="poster-print-card">
-        <div class="ppc-tag">OFERTA</div>
-        <div class="ppc-desc">${esc(p.description)}</div>
-        <div class="ppc-price">${money(p.price)}</div>
-        <div class="ppc-meta">Cód. ${esc(p.code)}${p.gtins?.[0] ? ` · GTIN ${esc(p.gtins[0])}` : ''}</div>
+        <div class="ppc-header">OFERTA</div>
+        <div class="ppc-body">
+          <div class="ppc-desc">${esc(p.description)}</div>
+          <div class="ppc-price-box">
+            <span class="ppc-currency">R$</span>
+            <span class="ppc-int">${intPart}</span>
+            <span class="ppc-dec">,${decPart}</span>
+          </div>
+        </div>
+        <div class="ppc-footer">
+          <span>CÓD. ${esc(p.code)}</span>
+          ${p.gtins?.[0] ? `<span>GTIN ${esc(p.gtins[0])}</span>` : ''}
+        </div>
       </article>
-    `
-    )
+    `;
+    })
     .join('');
   window.print();
 }
@@ -910,8 +927,8 @@ async function init() {
 
   $('#copyCodes').onclick = async () => {
     try {
-      await navigator.clipboard.writeText(posters.map((p) => p.code).join('\n'));
-      toast('Códigos copiados');
+      await navigator.clipboard.writeText(posters.map((p) => p.code).join(','));
+      toast('Códigos copiados por vírgula');
     } catch {
       toast('Não foi possível copiar');
     }

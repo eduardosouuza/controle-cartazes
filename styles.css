@@ -1515,6 +1515,8 @@ button:active:not(:disabled) {
     gap: 8mm;
     width: 100%;
     color: #0f172a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .print-sheet.fmt-a4 {
@@ -1523,21 +1525,40 @@ button:active:not(:disabled) {
 
   .print-sheet.fmt-a4 .poster-print-card {
     height: 274mm;
-    padding: 18mm 14mm;
-    border: 3px solid #0f172a;
+    border-width: 3px;
   }
 
-  .print-sheet.fmt-a4 .ppc-tag {
-    font-size: 20pt;
-    padding: 4mm 10mm;
+  .print-sheet.fmt-a4 .ppc-header {
+    font-size: 24pt;
+    padding: 6mm 10mm;
+  }
+
+  .print-sheet.fmt-a4 .ppc-body {
+    padding: 12mm 14mm;
   }
 
   .print-sheet.fmt-a4 .ppc-desc {
-    font-size: 38pt;
+    font-size: 36pt;
+    margin-bottom: 12mm;
   }
 
-  .print-sheet.fmt-a4 .ppc-price {
-    font-size: 86pt;
+  .print-sheet.fmt-a4 .ppc-currency {
+    font-size: 28pt;
+    margin-top: 8mm;
+  }
+
+  .print-sheet.fmt-a4 .ppc-int {
+    font-size: 112pt;
+  }
+
+  .print-sheet.fmt-a4 .ppc-dec {
+    font-size: 52pt;
+    margin-top: 6mm;
+  }
+
+  .print-sheet.fmt-a4 .ppc-footer {
+    font-size: 12pt;
+    padding: 4mm 10mm;
   }
 
   .print-sheet.fmt-a5 {
@@ -1547,21 +1568,40 @@ button:active:not(:disabled) {
 
   .print-sheet.fmt-a5 .poster-print-card {
     height: 134mm;
-    padding: 10mm 12mm;
-    border: 2.5px solid #0f172a;
+    border-width: 2.5px;
   }
 
-  .print-sheet.fmt-a5 .ppc-tag {
-    font-size: 13pt;
-    padding: 2mm 6mm;
+  .print-sheet.fmt-a5 .ppc-header {
+    font-size: 15pt;
+    padding: 3.5mm 8mm;
+  }
+
+  .print-sheet.fmt-a5 .ppc-body {
+    padding: 6mm 10mm;
   }
 
   .print-sheet.fmt-a5 .ppc-desc {
-    font-size: 24pt;
+    font-size: 22pt;
+    margin-bottom: 5mm;
   }
 
-  .print-sheet.fmt-a5 .ppc-price {
-    font-size: 56pt;
+  .print-sheet.fmt-a5 .ppc-currency {
+    font-size: 18pt;
+    margin-top: 4mm;
+  }
+
+  .print-sheet.fmt-a5 .ppc-int {
+    font-size: 68pt;
+  }
+
+  .print-sheet.fmt-a5 .ppc-dec {
+    font-size: 32pt;
+    margin-top: 3mm;
+  }
+
+  .print-sheet.fmt-a5 .ppc-footer {
+    font-size: 10pt;
+    padding: 3mm 8mm;
   }
 
   .print-sheet.fmt-gondola {
@@ -1571,62 +1611,114 @@ button:active:not(:disabled) {
 
   .print-sheet.fmt-gondola .poster-print-card {
     height: 88mm;
-    padding: 6mm 7mm;
-    border: 2px solid #0f172a;
+    border-width: 2px;
   }
 
-  .print-sheet.fmt-gondola .ppc-tag {
-    font-size: 10pt;
-    padding: 1.5mm 4mm;
+  .print-sheet.fmt-gondola .ppc-header {
+    font-size: 11pt;
+    padding: 2.2mm 5mm;
+  }
+
+  .print-sheet.fmt-gondola .ppc-body {
+    padding: 4mm 5mm;
   }
 
   .print-sheet.fmt-gondola .ppc-desc {
-    font-size: 14pt;
+    font-size: 13pt;
+    margin-bottom: 3mm;
   }
 
-  .print-sheet.fmt-gondola .ppc-price {
-    font-size: 34pt;
+  .print-sheet.fmt-gondola .ppc-currency {
+    font-size: 12pt;
+    margin-top: 2.5mm;
+  }
+
+  .print-sheet.fmt-gondola .ppc-int {
+    font-size: 42pt;
+  }
+
+  .print-sheet.fmt-gondola .ppc-dec {
+    font-size: 20pt;
+    margin-top: 2mm;
+  }
+
+  .print-sheet.fmt-gondola .ppc-footer {
+    font-size: 8.5pt;
+    padding: 2mm 5mm;
   }
 
   .poster-print-card {
     break-inside: avoid;
     page-break-inside: avoid;
-    border-radius: 6mm;
+    border: 2.5px solid #0f172a;
+    border-radius: 5mm;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    align-items: center;
-    text-align: center;
     background: #ffffff;
   }
 
-  .ppc-tag {
-    background: #0f172a;
+  .ppc-header {
+    width: 100%;
+    background: #dc2626;
     color: #ffffff;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    border-radius: 999px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-align: center;
     text-transform: uppercase;
+  }
+
+  .ppc-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
   }
 
   .ppc-desc {
     font-weight: 800;
     line-height: 1.15;
     color: #0f172a;
-    margin: 4mm 0;
+    text-transform: uppercase;
   }
 
-  .ppc-price {
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -0.03em;
+  .ppc-price-box {
+    display: inline-flex;
+    align-items: flex-start;
+    justify-content: center;
     color: #0f172a;
     font-variant-numeric: tabular-nums;
   }
 
-  .ppc-meta {
-    font-size: 9.5pt;
-    font-weight: 600;
+  .ppc-currency {
+    font-weight: 800;
+    margin-right: 2mm;
+  }
+
+  .ppc-int {
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+  }
+
+  .ppc-dec {
+    font-weight: 900;
+    line-height: 1;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .ppc-footer {
+    width: 100%;
+    border-top: 1.5px dashed #cbd5e1;
+    background: #f8fafc;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
     color: #475569;
     font-variant-numeric: tabular-nums;
   }
