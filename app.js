@@ -236,7 +236,16 @@ function productCard(p) {
     : '';
   const stockNum = Number(p.stock || 0);
   const stockClass = stockNum > 0 ? 'ok' : 'low';
-  const costLabel = Number(p.cost || 0) > 0 ? money(p.cost) : '—';
+  const costNum = Number(p.cost || 0);
+  const priceNum = Number(p.price || 0);
+  const marginVal =
+    Number(p.margin || 0) > 0
+      ? Number(p.margin)
+      : costNum > 0 && priceNum > 0
+        ? ((priceNum - costNum) / costNum) * 100
+        : 0;
+  const marginStr = marginVal > 0 ? ` · ${marginVal.toFixed(1).replace('.', ',')}%` : '';
+  const costLabel = costNum > 0 ? `${money(costNum)}${marginStr}` : '—';
   const entryLabel = p.lastEntry ? esc(p.lastEntry) : '—';
 
   return `
@@ -256,7 +265,7 @@ function productCard(p) {
           <b>${stockNum.toLocaleString('pt-BR')}</b>
         </div>
         <div class="kpi-box">
-          <span>Custo</span>
+          <span>Custo / Margem</span>
           <b>${costLabel}</b>
         </div>
         <div class="kpi-box">
@@ -320,6 +329,8 @@ function search() {
   const q = input.value.trim().toLocaleLowerCase('pt-BR');
   const dept = $('#searchDeptFilter')?.value || '';
   const cat = $('#searchCatFilter')?.value || '';
+  const inStockOnly = $('#searchInStock')?.checked || false;
+  const sortBy = $('#searchSort')?.value || '';
   $('#clearSearch').hidden = !input.value.length;
 
   if (q.length < 2 && !dept && !cat) {
@@ -329,20 +340,31 @@ function search() {
   }
 
   $('#searchHint').classList.add('hidden');
-  const found = products
-    .filter((p) => {
-      if (dept && p.department !== dept) return false;
-      if (cat && p.category !== cat) return false;
-      if (q.length >= 2) {
-        return (
-          p.code.toLowerCase().includes(q) ||
-          p.description.toLocaleLowerCase('pt-BR').includes(q) ||
-          (p.gtins || []).some((g) => g.includes(q))
-        );
-      }
-      return true;
-    })
-    .slice(0, 50);
+  let found = products.filter((p) => {
+    if (dept && p.department !== dept) return false;
+    if (cat && p.category !== cat) return false;
+    if (inStockOnly && Number(p.stock || 0) <= 0) return false;
+    if (q.length >= 2) {
+      return (
+        p.code.toLowerCase().includes(q) ||
+        p.description.toLocaleLowerCase('pt-BR').includes(q) ||
+        (p.gtins || []).some((g) => g.includes(q))
+      );
+    }
+    return true;
+  });
+
+  if (sortBy === 'name') {
+    found = [...found].sort((a, b) => a.description.localeCompare(b.description, 'pt-BR'));
+  } else if (sortBy === 'stock-desc') {
+    found = [...found].sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0));
+  } else if (sortBy === 'price-asc') {
+    found = [...found].sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+  } else if (sortBy === 'price-desc') {
+    found = [...found].sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+  }
+
+  found = found.slice(0, 50);
 
   $('#results').innerHTML =
     found.map(productCard).join('') ||
@@ -704,18 +726,39 @@ function renderPosters() {
 function getFilteredChanges() {
   const dept = $('#changeDeptFilter')?.value || '';
   const cat = $('#changeCatFilter')?.value || '';
+  const dir = $('#changeDirFilter')?.value || '';
+  const sortBy = $('#changeSort')?.value || '';
   const prodMap = new Map(products.map((p) => [p.code, p]));
 
-  return changes
+  let list = changes
     .map((c) => {
       const prod = prodMap.get(c.code);
+      const pctDiff = c.old > 0 ? Math.abs(((c.current - c.old) / c.old) * 100) : 0;
       return {
         ...c,
         department: c.department || prod?.department || '',
         category: c.category || prod?.category || '',
+        stock: Number(prod?.stock || 0),
+        pctDiff,
       };
     })
-    .filter((c) => (!dept || c.department === dept) && (!cat || c.category === cat));
+    .filter((c) => {
+      if (dept && c.department !== dept) return false;
+      if (cat && c.category !== cat) return false;
+      if (dir === 'down' && !(c.current < c.old)) return false;
+      if (dir === 'up' && !(c.current > c.old)) return false;
+      return true;
+    });
+
+  if (sortBy === 'pct-desc') {
+    list = [...list].sort((a, b) => b.pctDiff - a.pctDiff);
+  } else if (sortBy === 'name') {
+    list = [...list].sort((a, b) => a.description.localeCompare(b.description, 'pt-BR'));
+  } else if (sortBy === 'stock-desc') {
+    list = [...list].sort((a, b) => b.stock - a.stock);
+  }
+
+  return list;
 }
 
 function renderChanges() {
@@ -1011,11 +1054,15 @@ async function init() {
     search();
   };
   $('#searchCatFilter').onchange = search;
+  $('#searchInStock').onchange = search;
+  $('#searchSort').onchange = search;
   $('#changeDeptFilter').onchange = () => {
     populateFilters();
     renderChanges();
   };
   $('#changeCatFilter').onchange = renderChanges;
+  $('#changeDirFilter').onchange = renderChanges;
+  $('#changeSort').onchange = renderChanges;
   $('#requestAllChanges').onclick = requestAllChanges;
 
   initCloud();

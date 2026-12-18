@@ -267,6 +267,20 @@
         </select>
       </div>
 
+      <div class="filter-row">
+        <label class="filter-check-pill" for="searchInStock">
+          <input id="searchInStock" type="checkbox">
+          <span>Com estoque &gt; 0</span>
+        </label>
+        <select id="searchSort" class="filter-select" aria-label="Ordenar busca">
+          <option value="">Ordenar: Padrão</option>
+          <option value="name">Nome (A–Z)</option>
+          <option value="stock-desc">Maior estoque</option>
+          <option value="price-asc">Menor preço</option>
+          <option value="price-desc">Maior preço</option>
+        </select>
+      </div>
+
       <p id="searchHint" class="hint-text">Digite 2+ caracteres ou escolha um departamento.</p>
       <div id="results"></div>
     </section>
@@ -348,6 +362,19 @@
           </select>
           <select id="changeCatFilter" class="filter-select" aria-label="Filtrar alterações por categoria">
             <option value="">Todas as categorias</option>
+          </select>
+        </div>
+        <div class="filter-row">
+          <select id="changeDirFilter" class="filter-select" aria-label="Filtrar por direção do preço">
+            <option value="">Todos (↑ e ↓)</option>
+            <option value="down">Baixaram ↓ (Promoção)</option>
+            <option value="up">Subiram ↑ (Urgente)</option>
+          </select>
+          <select id="changeSort" class="filter-select" aria-label="Ordenar alterações">
+            <option value="">Ordenar: Padrão</option>
+            <option value="pct-desc">Maior variação (%)</option>
+            <option value="name">Nome (A–Z)</option>
+            <option value="stock-desc">Maior estoque</option>
           </select>
         </div>
         <button id="requestAllChanges" class="btn-primary full-btn hidden" type="button">
