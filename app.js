@@ -419,6 +419,9 @@ function findByGtin(gtin) {
   if (found.length) {
     navigator.vibrate?.(80);
     beep();
+    if ($('#autoAddPoster')?.checked && found.length === 1) {
+      addPoster(found[0].code);
+    }
   }
 
   setTimeout(() => resEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
@@ -974,6 +977,14 @@ async function init() {
     search();
     $('#searchInput').focus();
   };
+
+  $('#continuousScan').checked = localStorage.getItem('continuousScan') === '1';
+  $('#continuousScan').onchange = (e) =>
+    localStorage.setItem('continuousScan', e.target.checked ? '1' : '0');
+
+  $('#autoAddPoster').checked = localStorage.getItem('autoAddPoster') === '1';
+  $('#autoAddPoster').onchange = (e) =>
+    localStorage.setItem('autoAddPoster', e.target.checked ? '1' : '0');
 
   $('#toggleCamera').onclick = () => (scannerRunning ? stopScanner() : startScanner());
 
