@@ -917,14 +917,16 @@ function printPosters() {
       const hasDrop = showOld && ch && ch.old > p.price;
       return `
       <article class="poster-print-card">
-        <div class="ppc-header">${esc(tag)}</div>
+        <div class="ppc-header">★ ${esc(tag)} ★</div>
         <div class="ppc-body">
           <div class="ppc-desc">${esc(p.description)}</div>
           ${hasDrop ? `<div class="ppc-old">DE ${money(ch.old)} POR</div>` : ''}
-          <div class="ppc-price-box">
-            <span class="ppc-currency">R$</span>
-            <span class="ppc-int">${intPart}</span>
-            <span class="ppc-dec">,${decPart}</span>
+          <div class="ppc-price-pill">
+            <div class="ppc-price-box">
+              <span class="ppc-currency">R$</span>
+              <span class="ppc-int">${intPart}</span>
+              <span class="ppc-dec">,${decPart}</span>
+            </div>
           </div>
         </div>
         <div class="ppc-footer">
@@ -1088,6 +1090,17 @@ async function init() {
   $('#changeDirFilter').onchange = renderChanges;
   $('#changeSort').onchange = renderChanges;
   $('#requestAllChanges').onclick = requestAllChanges;
+
+  $('#themeToggle').onclick = () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const next = isDark ? 'light' : 'dark';
+    if (next === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    localStorage.setItem('theme', next);
+  };
 
   initCloud();
 
