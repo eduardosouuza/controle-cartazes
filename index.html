@@ -249,7 +249,16 @@
         <button id="clearSearch" class="clear-btn" aria-label="Limpar busca" hidden>×</button>
       </div>
 
-      <p id="searchHint" class="hint-text">Digite pelo menos 2 caracteres para buscar.</p>
+      <div class="filter-row">
+        <select id="searchDeptFilter" class="filter-select" aria-label="Filtrar por departamento">
+          <option value="">Todos os departamentos</option>
+        </select>
+        <select id="searchCatFilter" class="filter-select" aria-label="Filtrar por categoria">
+          <option value="">Todas as categorias</option>
+        </select>
+      </div>
+
+      <p id="searchHint" class="hint-text">Digite 2+ caracteres ou escolha um departamento.</p>
       <div id="results"></div>
     </section>
 
@@ -289,6 +298,21 @@
         </div>
         <p class="view-subtitle">Comparação por PRO_COD com a importação anterior.</p>
       </div>
+
+      <div class="changes-toolbar">
+        <div class="filter-row">
+          <select id="changeDeptFilter" class="filter-select" aria-label="Filtrar alterações por departamento">
+            <option value="">Todos os departamentos</option>
+          </select>
+          <select id="changeCatFilter" class="filter-select" aria-label="Filtrar alterações por categoria">
+            <option value="">Todas as categorias</option>
+          </select>
+        </div>
+        <button id="requestAllChanges" class="btn-primary full-btn hidden" type="button">
+          + Solicitar todas as alterações
+        </button>
+      </div>
+
       <div id="changeList"></div>
     </section>
   </main>

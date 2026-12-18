@@ -161,6 +161,8 @@ async function importFile(file) {
         changes.push({
           code: p.code,
           description: p.description,
+          department: p.department || '',
+          category: p.category || '',
           old: prev.price,
           current: p.price,
         });
@@ -241,12 +243,55 @@ function productCard(p) {
   `;
 }
 
+function fillSelect(sel, values, emptyLabel) {
+  if (!sel) return;
+  const current = sel.value;
+  const unique = [...new Set(values.map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, 'pt-BR')
+  );
+  sel.innerHTML =
+    `<option value="">${emptyLabel}</option>` +
+    unique.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  if (unique.includes(current)) sel.value = current;
+}
+
+function populateFilters() {
+  const sDept = $('#searchDeptFilter')?.value || '';
+  fillSelect(
+    $('#searchDeptFilter'),
+    products.map((p) => p.department),
+    'Todos os departamentos'
+  );
+  fillSelect(
+    $('#searchCatFilter'),
+    products.filter((p) => !sDept || p.department === sDept).map((p) => p.category),
+    'Todas as categorias'
+  );
+
+  const prodMap = new Map(products.map((p) => [p.code, p]));
+  const cDept = $('#changeDeptFilter')?.value || '';
+  fillSelect(
+    $('#changeDeptFilter'),
+    changes.map((c) => c.department || prodMap.get(c.code)?.department || ''),
+    'Todos os departamentos'
+  );
+  fillSelect(
+    $('#changeCatFilter'),
+    changes
+      .filter((c) => !cDept || (c.department || prodMap.get(c.code)?.department || '') === cDept)
+      .map((c) => c.category || prodMap.get(c.code)?.category || ''),
+    'Todas as categorias'
+  );
+}
+
 function search() {
   const input = $('#searchInput');
   const q = input.value.trim().toLocaleLowerCase('pt-BR');
+  const dept = $('#searchDeptFilter')?.value || '';
+  const cat = $('#searchCatFilter')?.value || '';
   $('#clearSearch').hidden = !input.value.length;
 
-  if (q.length < 2) {
+  if (q.length < 2 && !dept && !cat) {
     $('#results').innerHTML = '';
     $('#searchHint').classList.remove('hidden');
     return;
@@ -254,17 +299,23 @@ function search() {
 
   $('#searchHint').classList.add('hidden');
   const found = products
-    .filter(
-      (p) =>
-        p.code.toLowerCase().includes(q) ||
-        p.description.toLocaleLowerCase('pt-BR').includes(q) ||
-        (p.gtins || []).some((g) => g.includes(q))
-    )
-    .slice(0, 30);
+    .filter((p) => {
+      if (dept && p.department !== dept) return false;
+      if (cat && p.category !== cat) return false;
+      if (q.length >= 2) {
+        return (
+          p.code.toLowerCase().includes(q) ||
+          p.description.toLocaleLowerCase('pt-BR').includes(q) ||
+          (p.gtins || []).some((g) => g.includes(q))
+        );
+      }
+      return true;
+    })
+    .slice(0, 50);
 
   $('#results').innerHTML =
     found.map(productCard).join('') ||
-    `<div class="empty-state"><b>Nenhum produto encontrado</b><p>Tente outro nome, código interno ou GTIN.</p></div>`;
+    `<div class="empty-state"><b>Nenhum produto encontrado</b><p>Tente outro nome, código interno, GTIN ou setor.</p></div>`;
 }
 
 function beep() {
@@ -617,9 +668,35 @@ function renderPosters() {
     `<div class="empty-state"><b>Nenhuma placa na lista</b><p>Escaneie ou busque um produto para adicionar à fila de cartazes.</p></div>`;
 }
 
+function getFilteredChanges() {
+  const dept = $('#changeDeptFilter')?.value || '';
+  const cat = $('#changeCatFilter')?.value || '';
+  const prodMap = new Map(products.map((p) => [p.code, p]));
+
+  return changes
+    .map((c) => {
+      const prod = prodMap.get(c.code);
+      return {
+        ...c,
+        department: c.department || prod?.department || '',
+        category: c.category || prod?.category || '',
+      };
+    })
+    .filter((c) => (!dept || c.department === dept) && (!cat || c.category === cat));
+}
+
 function renderChanges() {
+  const filtered = getFilteredChanges();
+  const pending = filtered.filter((c) => !posters.some((x) => x.code === c.code));
+
+  const batchBtn = $('#requestAllChanges');
+  if (batchBtn) {
+    batchBtn.classList.toggle('hidden', pending.length === 0);
+    batchBtn.textContent = `+ Solicitar todas (${pending.length})`;
+  }
+
   $('#changeList').innerHTML =
-    changes
+    filtered
       .map((c) => {
         const isUp = c.current > c.old;
         const pct = c.old > 0 ? Math.abs(((c.current - c.old) / c.old) * 100).toFixed(1) : null;
@@ -630,6 +707,8 @@ function renderChanges() {
             <b>${esc(c.description)}</b>
             <div class="product-meta">
               <span class="meta-chip">Cód. ${esc(c.code)}</span>
+              ${c.department ? `<span class="meta-chip">${esc(c.department)}</span>` : ''}
+              ${c.category ? `<span class="meta-chip">${esc(c.category)}</span>` : ''}
             </div>
             <div class="change-prices">
               <span class="price-old">${money(c.old)}</span>
@@ -644,7 +723,52 @@ function renderChanges() {
         `;
       })
       .join('') ||
-    `<div class="empty-state"><b>Nenhuma alteração de preço</b><p>Não houve diferença de preço na última importação de CSV.</p></div>`;
+    `<div class="empty-state"><b>Nenhuma alteração de preço</b><p>Não houve diferença de preço para este filtro na última importação.</p></div>`;
+}
+
+async function requestAllChanges() {
+  const filtered = getFilteredChanges();
+  const prodMap = new Map(products.map((p) => [p.code, p]));
+  const existing = new Set(posters.map((x) => x.code));
+  const nowIso = new Date().toISOString();
+  const toAdd = [];
+
+  for (const c of filtered) {
+    if (existing.has(c.code)) continue;
+    const p = prodMap.get(c.code) || {
+      code: c.code,
+      description: c.description,
+      price: c.current,
+      gtins: [],
+      department: c.department || '',
+    };
+    toAdd.push({ ...p, addedAt: nowIso });
+    existing.add(c.code);
+  }
+
+  if (!toAdd.length) {
+    toast('Todas já estão na lista');
+    return;
+  }
+
+  posters = [...toAdd, ...posters];
+  await set('posters', posters);
+  updateUI();
+  renderChanges();
+  toast(`${toAdd.length} placa${toAdd.length > 1 ? 's' : ''} adicionada${toAdd.length > 1 ? 's' : ''}!`);
+
+  if (sb) {
+    const rows = toAdd.map((p) => ({
+      code: p.code,
+      description: p.description,
+      price: p.price,
+      gtins: p.gtins || [],
+      department: p.department || '',
+      added_at: p.addedAt,
+    }));
+    const { error } = await sb.from('posters').upsert(rows);
+    if (error) console.warn('Erro ao solicitar lote na nuvem:', error.message);
+  }
 }
 
 function updateUI() {
@@ -676,6 +800,8 @@ function updateUI() {
   const changeBadge = $('#navChangeBadge');
   changeBadge.textContent = changes.length > 99 ? '99+' : changes.length;
   changeBadge.classList.toggle('hidden', changes.length === 0);
+
+  populateFilters();
 }
 
 function toast(t) {
@@ -797,6 +923,18 @@ async function init() {
     }
   };
 
+  $('#searchDeptFilter').onchange = () => {
+    populateFilters();
+    search();
+  };
+  $('#searchCatFilter').onchange = search;
+  $('#changeDeptFilter').onchange = () => {
+    populateFilters();
+    renderChanges();
+  };
+  $('#changeCatFilter').onchange = renderChanges;
+  $('#requestAllChanges').onclick = requestAllChanges;
+
   initCloud();
 
   if ('serviceWorker' in navigator) {
@@ -820,6 +958,7 @@ async function init() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopScanner();
+    else if (sb) syncFromCloud(false);
   });
 }
 
@@ -964,6 +1103,25 @@ async function syncFromCloud(showFeedback = false) {
   }
 }
 
+let rtChannel = null;
+let rtTimer = null;
+
+function subscribeRealtime() {
+  if (!sb) return;
+  if (rtChannel) sb.removeChannel(rtChannel);
+  rtChannel = sb
+    .channel('store-sync')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'catalog_meta' }, () => {
+      clearTimeout(rtTimer);
+      rtTimer = setTimeout(() => syncFromCloud(false), 400);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'posters' }, () => {
+      clearTimeout(rtTimer);
+      rtTimer = setTimeout(() => syncFromCloud(false), 400);
+    })
+    .subscribe();
+}
+
 function connectSupabaseClient() {
   const { url, key } = getSbConfig();
   if (!url || !key || !window.supabase?.createClient) {
@@ -975,6 +1133,7 @@ function connectSupabaseClient() {
   sb = window.supabase.createClient(url, key);
   updateCloudUI();
   syncFromCloud(false);
+  subscribeRealtime();
 }
 
 function initCloud() {

@@ -70,3 +70,11 @@ create policy "Public update catalog storage"
   to anon, authenticated
   using (bucket_id = 'catalog')
   with check (bucket_id = 'catalog');
+
+-- 5. Ativar Realtime para sincronização instantânea entre aparelhos
+do $$
+begin
+  alter publication supabase_realtime add table public.catalog_meta, public.posters;
+exception when duplicate_object then
+  null;
+end $$;
