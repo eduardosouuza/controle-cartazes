@@ -224,6 +224,14 @@
         </label>
       </div>
 
+      <label class="toggle-row" for="continuousScan">
+        <span class="toggle-copy">
+          <b>Leitura contínua</b>
+          <small>Mantém a câmera aberta para bipar vários produtos seguidos</small>
+        </span>
+        <input id="continuousScan" type="checkbox" class="toggle-switch">
+      </label>
+
       <div id="scanResult" class="scan-result"></div>
 
       <div class="divider-label"><span>ou digite o código</span></div>
@@ -285,13 +293,30 @@
         <button id="exportCsv" class="btn-secondary">CSV</button>
       </div>
 
-      <div id="printControls" class="print-bar hidden">
-        <select id="printFormat" class="filter-select" aria-label="Formato do cartaz">
-          <option value="a4">A4 (1 por folha)</option>
-          <option value="a5">A5 (2 por folha)</option>
-          <option value="gondola">Gôndola (6 por folha)</option>
-        </select>
-        <button id="printPostersBtn" class="btn-primary" type="button">
+      <div id="printControls" class="print-panel hidden">
+        <div class="print-options-grid">
+          <select id="printFormat" class="filter-select" aria-label="Formato do cartaz">
+            <option value="a4">A4 (1 por folha)</option>
+            <option value="a5">A5 (2 por folha)</option>
+            <option value="gondola">Gôndola (6 por folha)</option>
+          </select>
+          <select id="printTag" class="filter-select" aria-label="Título da faixa">
+            <option value="OFERTA">Faixa: OFERTA</option>
+            <option value="PROMOÇÃO">Faixa: PROMOÇÃO</option>
+            <option value="NOVO PREÇO">Faixa: NOVO PREÇO</option>
+            <option value="APROVEITE">Faixa: APROVEITE</option>
+          </select>
+          <select id="printTheme" class="filter-select" aria-label="Cor do cartaz">
+            <option value="red">Cor: Vermelho</option>
+            <option value="yellow">Cor: Amarelo / Preto</option>
+            <option value="blue">Cor: Azul</option>
+          </select>
+        </div>
+        <label class="print-check" for="printShowOldPrice">
+          <input id="printShowOldPrice" type="checkbox" checked>
+          <span>Mostrar "De R$ X por R$ Y" quando o preço baixou</span>
+        </label>
+        <button id="printPostersBtn" class="btn-primary full-btn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6 9 6 2 18 2 18 9"/>
             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>

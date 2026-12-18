@@ -112,6 +112,19 @@ function parseCSV(text) {
   }
 
   const idx = Object.fromEntries(headers.map((h, i) => [h, i]));
+  const lastEntryKey = [
+    'ULT_ENT',
+    'ULT_ENTRADA',
+    'ULTIMA_ENTRADA',
+    'DT_ULT_ENT',
+    'DT_ENTRADA',
+    'DATA_ENTRADA',
+    'DATA_ULT_ENT',
+    'ULT_COMPRA',
+    'DT_ULT_COMPRA',
+    'DATA_ULT_COMPRA',
+    'ENTRADA',
+  ].find((k) => idx[k] !== undefined);
   const map = new Map();
 
   for (const line of lines.slice(1)) {
@@ -132,6 +145,7 @@ function parseCSV(text) {
         price: dec(a[idx.VENDA]),
         cost: dec(a[idx.CUSTO]),
         margin: dec(a[idx.MARK_CALC]),
+        lastEntry: lastEntryKey ? String(a[idx[lastEntryKey]] || '').trim() : '',
         gtins: [],
       };
       map.set(code, p);
@@ -220,6 +234,10 @@ function productCard(p) {
   const gtinLabel = p.gtins?.length
     ? `<span class="meta-chip">GTIN ${esc(p.gtins[0])}${p.gtins.length > 1 ? ` +${p.gtins.length - 1}` : ''}</span>`
     : '';
+  const stockNum = Number(p.stock || 0);
+  const stockClass = stockNum > 0 ? 'ok' : 'low';
+  const costLabel = Number(p.cost || 0) > 0 ? money(p.cost) : '—';
+  const entryLabel = p.lastEntry ? esc(p.lastEntry) : '—';
 
   return `
     <article class="product-card" data-code="${esc(p.code)}">
@@ -230,8 +248,21 @@ function productCard(p) {
         <span class="meta-chip">Cód. ${esc(p.code)}</span>
         <span class="meta-chip">${esc(p.department || 'Sem departamento')}</span>
         ${p.category ? `<span class="meta-chip">${esc(p.category)}</span>` : ''}
-        <span class="meta-chip">Estoque: ${p.stock.toLocaleString('pt-BR')}</span>
         ${gtinLabel}
+      </div>
+      <div class="product-kpis">
+        <div class="kpi-box ${stockClass}">
+          <span>Estoque</span>
+          <b>${stockNum.toLocaleString('pt-BR')}</b>
+        </div>
+        <div class="kpi-box">
+          <span>Custo</span>
+          <b>${costLabel}</b>
+        </div>
+        <div class="kpi-box">
+          <span>Últ. entrada</span>
+          <b>${entryLabel}</b>
+        </div>
       </div>
       <div class="product-bottom">
         <div class="product-price">${money(p.price)}</div>
@@ -518,9 +549,10 @@ function onScanSuccess(decodedText) {
 
   $('#gtinInput').value = value;
   const found = findByGtin(value);
+  const continuous = $('#continuousScan')?.checked;
   if (found) {
     toast('Código lido: ' + value);
-    stopScanner();
+    if (!continuous) stopScanner();
   } else {
     beep();
     toast('Lido: ' + value + ' (não está no CSV)');
@@ -818,16 +850,24 @@ function printPosters() {
     return;
   }
   const fmt = $('#printFormat')?.value || 'a4';
+  const tag = $('#printTag')?.value || 'OFERTA';
+  const theme = $('#printTheme')?.value || 'red';
+  const showOld = $('#printShowOldPrice')?.checked !== false;
+  const changeMap = new Map(changes.map((c) => [c.code, c]));
+
   const sheet = $('#printSheet');
-  sheet.className = `print-sheet fmt-${fmt}`;
+  sheet.className = `print-sheet fmt-${fmt} theme-${theme}`;
   sheet.innerHTML = posters
     .map((p) => {
       const { intPart, decPart } = splitPriceParts(p.price);
+      const ch = changeMap.get(p.code);
+      const hasDrop = showOld && ch && ch.old > p.price;
       return `
       <article class="poster-print-card">
-        <div class="ppc-header">OFERTA</div>
+        <div class="ppc-header">${esc(tag)}</div>
         <div class="ppc-body">
           <div class="ppc-desc">${esc(p.description)}</div>
+          ${hasDrop ? `<div class="ppc-old">DE ${money(ch.old)} POR</div>` : ''}
           <div class="ppc-price-box">
             <span class="ppc-currency">R$</span>
             <span class="ppc-int">${intPart}</span>

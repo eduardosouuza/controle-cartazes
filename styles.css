@@ -1723,3 +1723,195 @@ button:active:not(:disabled) {
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Continuous Scan Toggle */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toggle-copy b {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.toggle-copy small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.toggle-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.toggle-switch:checked {
+  background: var(--primary);
+}
+
+.toggle-switch:checked::after {
+  transform: translateX(18px);
+}
+
+/* Product KPI Highlight Strip (Estoque / Custo / Última Entrada) */
+.product-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.kpi-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kpi-box span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kpi-box b {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-box.low b {
+  color: var(--rose);
+}
+
+.kpi-box.ok b {
+  color: var(--emerald);
+}
+
+/* Print customization panel */
+.print-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.print-options-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 500px) {
+  .print-options-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.print-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.print-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary);
+}
+
+@media print {
+  .print-sheet.theme-red .ppc-header {
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  .print-sheet.theme-yellow .poster-print-card {
+    border-color: #0f172a;
+  }
+
+  .print-sheet.theme-yellow .ppc-header {
+    background: #facc15;
+    color: #0f172a;
+  }
+
+  .print-sheet.theme-blue .ppc-header {
+    background: #1d4ed8;
+    color: #ffffff;
+  }
+
+  .ppc-old {
+    font-weight: 800;
+    color: #64748b;
+    text-decoration: line-through;
+    margin-bottom: 3mm;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .print-sheet.fmt-a4 .ppc-old {
+    font-size: 20pt;
+  }
+
+  .print-sheet.fmt-a5 .ppc-old {
+    font-size: 14pt;
+  }
+
+  .print-sheet.fmt-gondola .ppc-old {
+    font-size: 10pt;
+  }
+}
