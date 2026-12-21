@@ -316,8 +316,14 @@
       </div>
 
       <div class="filter-row">
-        <select id="searchSort" class="filter-select" style="grid-column: 1 / -1;" aria-label="Ordenar busca">
+        <select id="searchTurnoverFilter" class="filter-select" aria-label="Filtrar por giro de estoque">
+          <option value="">Giro: Todos</option>
+          <option value="stalled">Sem giro (90d = 0)</option>
+          <option value="rupture">Risco ruptura (&lt; 7d)</option>
+        </select>
+        <select id="searchSort" class="filter-select" aria-label="Ordenar busca">
           <option value="">Ordenar: Padrão</option>
+          <option value="sales-desc">Mais vendidos (90d)</option>
           <option value="name">Nome (A–Z)</option>
           <option value="stock-desc">Maior estoque</option>
           <option value="price-asc">Menor preço</option>

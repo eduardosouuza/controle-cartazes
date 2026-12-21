@@ -2237,3 +2237,17 @@ button:active:not(:disabled) {
     box-shadow: 0 0 0 7px rgba(225, 29, 72, 0);
   }
 }
+
+.product-kpis.kpis-4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 480px) {
+  .product-kpis.kpis-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.kpi-box.warn b {
+  color: var(--amber);
+}

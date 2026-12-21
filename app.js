@@ -125,6 +125,9 @@ function parseCSV(text) {
     'DATA_ULT_COMPRA',
     'ENTRADA',
   ].find((k) => idx[k] !== undefined);
+  const sales90dKey = ['VENDA_90D', 'QTD_90D', 'VENDA_90', 'GIRO_90D', 'SAIDA_90D'].find(
+    (k) => idx[k] !== undefined
+  );
   const map = new Map();
 
   for (const line of lines.slice(1)) {
@@ -146,6 +149,7 @@ function parseCSV(text) {
         cost: dec(a[idx.CUSTO]),
         margin: dec(a[idx.MARK_CALC]),
         lastEntry: lastEntryKey ? String(a[idx[lastEntryKey]] || '').trim() : '',
+        sales90d: sales90dKey ? dec(a[idx[sales90dKey]]) : 0,
         gtins: [],
       };
       map.set(code, p);
@@ -253,6 +257,22 @@ function productCard(p) {
   const marginStr = marginVal !== null ? ` · ${marginVal.toFixed(1).replace('.', ',')}%` : '';
   const costLabel = costNum > 0 ? `${money(costNum)}${marginStr}` : '—';
   const entryLabel = p.lastEntry ? esc(p.lastEntry) : '—';
+  const sales90d = Number(p.sales90d || 0);
+  const monthly = sales90d / 3;
+  const daily = sales90d / 90;
+  const coverageDays = daily > 0 ? Math.round(stockNum / daily) : null;
+
+  let giroLabel = '—';
+  let giroClass = '';
+  if (sales90d > 0) {
+    const mFmt = monthly.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    giroLabel = `${mFmt}/mês · ${coverageDays}d`;
+    if (coverageDays < 7) giroClass = 'low';
+    else if (coverageDays > 90) giroClass = 'warn';
+  } else if (stockNum > 0) {
+    giroLabel = 'Sem giro 90d';
+    giroClass = 'warn';
+  }
 
   return `
     <article class="product-card" data-code="${esc(p.code)}">
@@ -266,7 +286,7 @@ function productCard(p) {
         ${isLowMargin ? '<span class="meta-chip low-margin">Margem &lt; 10%</span>' : ''}
         ${gtinLabel}
       </div>
-      <div class="product-kpis">
+      <div class="product-kpis kpis-4">
         <div class="kpi-box ${stockClass}">
           <span>Estoque</span>
           <b>${stockNum.toLocaleString('pt-BR')}</b>
@@ -278,6 +298,10 @@ function productCard(p) {
         <div class="kpi-box">
           <span>Últ. entrada</span>
           <b>${entryLabel}</b>
+        </div>
+        <div class="kpi-box ${giroClass}">
+          <span>Giro / Dura</span>
+          <b>${giroLabel}</b>
         </div>
       </div>
       <div class="product-bottom">
@@ -338,10 +362,11 @@ function search() {
   const cat = $('#searchCatFilter')?.value || '';
   const inStockOnly = $('#searchInStock')?.checked || false;
   const lowMarginOnly = $('#searchLowMargin')?.checked || false;
+  const turnover = $('#searchTurnoverFilter')?.value || '';
   const sortBy = $('#searchSort')?.value || '';
   $('#clearSearch').hidden = !input.value.length;
 
-  if (q.length < 2 && !dept && !cat && !lowMarginOnly) {
+  if (q.length < 2 && !dept && !cat && !lowMarginOnly && !turnover) {
     $('#results').innerHTML = '';
     $('#searchHint').classList.remove('hidden');
     return;
@@ -351,10 +376,17 @@ function search() {
   let found = products.filter((p) => {
     if (dept && p.department !== dept) return false;
     if (cat && p.category !== cat) return false;
-    if (inStockOnly && Number(p.stock || 0) <= 0) return false;
+    const stock = Number(p.stock || 0);
+    const s90 = Number(p.sales90d || 0);
+    if (inStockOnly && stock <= 0) return false;
     if (lowMarginOnly) {
       const m = getProductMargin(p);
       if (m === null || m >= 10) return false;
+    }
+    if (turnover === 'stalled' && !(stock > 0 && s90 === 0)) return false;
+    if (turnover === 'rupture') {
+      const daily = s90 / 90;
+      if (!(daily > 0 && stock / daily < 7)) return false;
     }
     if (q.length >= 2) {
       return (
@@ -366,7 +398,9 @@ function search() {
     return true;
   });
 
-  if (sortBy === 'name') {
+  if (sortBy === 'sales-desc') {
+    found = [...found].sort((a, b) => Number(b.sales90d || 0) - Number(a.sales90d || 0));
+  } else if (sortBy === 'name') {
     found = [...found].sort((a, b) => a.description.localeCompare(b.description, 'pt-BR'));
   } else if (sortBy === 'stock-desc') {
     found = [...found].sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0));
@@ -1143,6 +1177,7 @@ async function init() {
   $('#searchCatFilter').onchange = search;
   $('#searchInStock').onchange = search;
   $('#searchLowMargin').onchange = search;
+  $('#searchTurnoverFilter').onchange = search;
   $('#searchSort').onchange = search;
   $('#changeDeptFilter').onchange = () => {
     populateFilters();
