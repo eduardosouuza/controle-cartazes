@@ -986,6 +986,59 @@ function printPosters() {
   window.print();
 }
 
+function buildZplLabels() {
+  const tag = ($('#printTag')?.value || 'OFERTA').slice(0, 18);
+  return posters
+    .map((p) => {
+      const desc = String(p.description || '')
+        .replace(/[\^~]/g, ' ')
+        .slice(0, 38);
+      const priceStr = money(p.price).replace(/\s/g, ' ');
+      const barcode = String(p.gtins?.[0] || p.code || '').replace(/[^\dA-Za-z]/g, '');
+      return [
+        '^XA',
+        '^CI28',
+        '^PW480',
+        '^LL320',
+        `^FO24,18^GB432,38,38^FS`,
+        `^FO24,26^FR^A0N,24,24^FB432,1,0,C^FD${tag}^FS`,
+        `^FO20,72^A0N,24,24^FB440,2,4,C^FD${desc}^FS`,
+        `^FO20,136^A0N,58,58^FB440,1,0,C^FD${priceStr}^FS`,
+        barcode
+          ? `^FO90,210^BY2,2,48^BCN,48,N,N,N^FD${barcode}^FS`
+          : '',
+        `^FO20,278^A0N,20,20^FB440,1,0,C^FDCOD. ${p.code}${p.gtins?.[0] ? '  GTIN ' + p.gtins[0] : ''}^FS`,
+        '^XZ',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n');
+}
+
+async function printZebraZpl() {
+  if (!posters.length) {
+    toast('Adicione placas antes de imprimir');
+    return;
+  }
+  const zpl = buildZplLabels();
+  try {
+    const devRes = await fetch('http://127.0.0.1:9100/default?type=printer');
+    if (!devRes.ok) throw new Error('Zebra Browser Print indisponível');
+    const device = await devRes.json();
+    const writeRes = await fetch('http://127.0.0.1:9100/write', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device, data: zpl }),
+    });
+    if (!writeRes.ok) throw new Error('Falha ao enviar para ZT230');
+    toast(`Enviado para Zebra (${posters.length} etiquetas)`);
+  } catch {
+    download('etiquetas-zebra.zpl', zpl, 'text/plain');
+    toast('Arquivo .zpl baixado (ou instale Zebra Browser Print)');
+  }
+}
+
 function toast(t) {
   const e = $('#toast');
   e.textContent = t;
@@ -1141,6 +1194,7 @@ async function init() {
     );
 
   $('#printPostersBtn').onclick = printPosters;
+  $('#printZplBtn').onclick = printZebraZpl;
 
   $('#whatsappBtn').onclick = () => {
     if (!posters.length) {

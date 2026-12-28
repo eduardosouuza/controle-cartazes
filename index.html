@@ -387,14 +387,19 @@
           <input id="printShowOldPrice" type="checkbox" checked>
           <span>Mostrar "De R$ X por R$ Y" quando o preço baixou</span>
         </label>
-        <button id="printPostersBtn" class="btn-primary full-btn" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 6 2 18 2 18 9"/>
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-            <rect x="6" y="14" width="12" height="8"/>
-          </svg>
-          Imprimir cartazes
-        </button>
+        <div class="modal-btn-row">
+          <button id="printPostersBtn" class="btn-primary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="8"/>
+            </svg>
+            Imprimir cartazes
+          </button>
+          <button id="printZplBtn" class="btn-secondary" type="button" title="Enviar direto para Zebra ZT230 ou baixar .zpl">
+            Zebra ZT230 (ZPL)
+          </button>
+        </div>
       </div>
 
       <div id="posterList"></div>
